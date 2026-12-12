@@ -12,7 +12,8 @@
 
 <p align="center">
   <a href="https://hatrigt.github.io/flix-launcher/"><b>Website</b></a> ·
-  <a href="https://github.com/HatriGt/flix-launcher/releases/latest/download/flix-launcher.apk"><b>Download the APK</b></a>
+  <a href="https://github.com/HatriGt/flix-launcher/releases/latest/download/flix-launcher.apk"><b>Download the APK</b></a> ·
+  Downloader code <b>3120561</b>
 </p>
 
 <p align="center">
@@ -115,6 +116,8 @@ It's small (an APK of about 2 MB, with only RecyclerView, ZXing for the sign-in 
 </table>
 
 ## Install
+
+**Quickest way, on the TV:** open the [Downloader](https://www.aftvnews.com/downloader/) app and enter the code **`3120561`** (or go to `aftv.news/3120561` in any browser). It always fetches the latest release.
 
 1. Download `flix-launcher-<version>.apk` from the [latest release](https://github.com/HatriGt/flix-launcher/releases/latest).
 2. Install it on the TV, either with a sideloading app (Downloader, Send Files to TV) or over adb:
