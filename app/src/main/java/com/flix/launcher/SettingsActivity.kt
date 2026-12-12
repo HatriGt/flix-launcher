@@ -53,6 +53,7 @@ class SettingsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NuvioApps.load(this)
         repo = AppRepository(this)
         blurBehind()
         val top = topBar() // first: the rail reads the search box
@@ -372,6 +373,7 @@ class SettingsActivity : Activity() {
 
         // Movies & shows
         add(Entry(1, null, "Nuvio account sign in login profile continue watching") { nuvioCard() })
+        act(1, null, "Nuvio app", nuvioAppSummary(), R.drawable.ic_o_tv, "nuvio fork app choose which player plus mod") { pickNuvioApp() }
         NuvioAccount.profile(this@SettingsActivity)?.takeIf { NuvioAccount.isSignedIn(this@SettingsActivity) }?.let { profile ->
             add(Entry(1, null, "profile picture avatar face image photo cartoon character") { pictureRow(profile) })
         }
@@ -1363,6 +1365,73 @@ class SettingsActivity : Activity() {
         // The rows were rebuilt while the panel was open, so the row that opened it is gone and
         // focus would fall to the search box: put it back on the new Weather city row.
         dialog.setOnDismissListener { content.post { focusRowTitled("Weather city") } }
+        dialog.show()
+    }
+
+    private fun nuvioAppSummary(): String {
+        val pm = packageManager
+        val pick = NuvioApps.chosen?.takeIf { NuvioApps.installed(pm, it) }
+        val name = { pkg: String? -> pkg?.let { runCatching { pm.getApplicationInfo(it, 0).loadLabel(pm).toString() }.getOrNull() } }
+        return if (pick != null) "Using ${name(pick)}"
+        else name(NuvioApps.current(pm))?.let { "Automatic · $it" } ?: "Automatic · No Nuvio app found"
+    }
+
+    /** Which Nuvio app opens titles: Automatic, or any Nuvio or fork found on this TV. */
+    private fun pickNuvioApp() {
+        val dialog = android.app.Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply { cornerRadius = 22 * dp; setColor(0xF2161A22.toInt()); setStroke(px(1), 0x1FFFFFFF) }
+            setPadding(px(22), px(20), px(22), px(16))
+        }
+        panel.addView(text("Nuvio app", 22f, bold = true))
+        panel.addView(text("Titles you pick on the home screen open in this app. Your Nuvio sign-in and Continue watching stay the same.", 13f, alpha = 0.55f)
+            .apply { setPadding(0, px(4), 0, px(14)) })
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        panel.addView(list)
+
+        fun done() { applyToHome(); refresh(animate = false); content.post { focusRowTitled("Nuvio app") } }
+        fun row(title: String, sub: String, icon: android.graphics.drawable.Drawable?, chosen: Boolean, pick: () -> Unit): View {
+            val tileBg = GradientDrawable().apply { cornerRadius = 11 * dp; setColor(0x14FFFFFF) }
+            val tile = FrameLayout(this).apply {
+                background = tileBg
+                addView(ImageView(context).apply { if (icon != null) setImageDrawable(icon) else setImageResource(R.drawable.ic_o_tv) },
+                    FrameLayout.LayoutParams(if (icon != null) px(30) else px(20), if (icon != null) px(30) else px(20), Gravity.CENTER))
+            }
+            return rowShell(tileBg).apply {
+                addView(tile, LinearLayout.LayoutParams(px(38), px(38)).apply { marginEnd = px(14) })
+                addView(textBlock(title, sub), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                if (chosen) addView(text("✓", 16f, bold = true))
+                setOnFocusChangeListener { v, has -> focusRow(v, has) }
+                setOnClickListener { pick(); dialog.dismiss(); done() }
+            }
+        }
+        fun fill() {
+            list.removeAllViews()
+            val apps = NuvioApps.scan(packageManager)
+            val pick = NuvioApps.chosen?.takeIf { p -> apps.any { it.pkg == p } }
+            val auto = apps.firstOrNull { it.opensTitles } ?: apps.firstOrNull()
+            list.addView(row("Automatic", auto?.let { "Uses ${it.label}, the best match" } ?: "No Nuvio app found yet", null, pick == null) {
+                NuvioApps.choose(this, null)
+            })
+            for (a in apps) {
+                val sub = listOf(a.kind.label, a.version.takeIf { it.isNotBlank() }?.let { "v$it" },
+                    if (a.opensTitles) null else "may not open titles from Flix").filterNotNull().joinToString(" · ")
+                list.addView(row(a.label, sub, a.icon, a.pkg == pick) { NuvioApps.choose(this, a.pkg) })
+            }
+            list.addView(rowShell().apply {
+                addView(textBlock("Rescan", "Look for Nuvio apps again"), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                setOnFocusChangeListener { v, has -> focusRow(v, has) }
+                setOnClickListener { fill(); list.getChildAt(0)?.requestFocus(); toast("Found ${NuvioApps.scan(packageManager).size} Nuvio apps") }
+            })
+        }
+        fill()
+        dialog.setContentView(panel)
+        dialog.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            setLayout(px(560), ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        dialog.setOnShowListener { list.getChildAt(0)?.requestFocus() }
         dialog.show()
     }
 

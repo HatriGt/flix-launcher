@@ -60,6 +60,7 @@ class AllAppsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NuvioApps.load(this)
         MainActivity.findNuvio(packageManager)
         repo = AppRepository(this)
         Images.init(this)

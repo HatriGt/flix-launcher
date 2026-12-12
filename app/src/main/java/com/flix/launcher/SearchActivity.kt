@@ -49,6 +49,7 @@ class SearchActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NuvioApps.load(this)
         Images.init(this)
         MainActivity.findNuvio(packageManager)
 

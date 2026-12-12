@@ -154,6 +154,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NuvioApps.load(this)
         setContentView(R.layout.activity_main)
         HomeGuard.healAfterCrash(this)
         if (savedInstanceState == null && SetupActivity.needed(this)) startActivity(Intent(this, SetupActivity::class.java))
@@ -526,6 +527,49 @@ class MainActivity : Activity() {
         main.postDelayed(checkHomeButton, 10_000)
     }
 
+    private var nuvioNotice: TextView? = null
+
+    /** A Nuvio app chosen in Settings was uninstalled, or a new fork arrived: say so once, at the bottom. */
+    private val checkNuvioApps = Runnable {
+        Thread {
+            val notice = runCatching { NuvioApps.notice(applicationContext) }.getOrNull() ?: return@Thread
+            main.post { if (!isDestroyed && resumed) showNuvioNotice(notice.first, notice.second) }
+        }.start()
+    }
+
+    private fun showNuvioNotice(message: String, switchTo: NuvioApps.App?) {
+        val dp = resources.displayMetrics.density
+        val pill = nuvioNotice ?: TextView(this).apply {
+            textSize = 14f
+            setTextColor(android.graphics.Color.WHITE)
+            isFocusable = true
+            setPadding((20 * dp).toInt(), (12 * dp).toInt(), (20 * dp).toInt(), (12 * dp).toInt())
+            addContentView(this, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (84 * dp).toInt() })
+            nuvioNotice = this
+        }
+        val color = if (switchTo != null) 0xE61D2633.toInt() else 0xE63A1D1D.toInt()
+        pill.background = android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 24 * dp; setColor(color); setStroke((3 * dp).toInt(), android.graphics.Color.WHITE)
+            })
+            addState(intArrayOf(), android.graphics.drawable.GradientDrawable().apply { cornerRadius = 24 * dp; setColor(color) })
+        }
+        pill.text = (if (switchTo != null) "✦  " else "⚠  ") + message
+        pill.setOnClickListener {
+            if (switchTo != null) {
+                NuvioApps.choose(this, switchTo.pkg)
+                findNuvio(packageManager)
+                Toast.makeText(this, "Titles now open in ${switchTo.label}", Toast.LENGTH_SHORT).show()
+            }
+            pill.visibility = View.GONE
+        }
+        pill.visibility = View.VISIBLE
+        pill.alpha = 0f
+        pill.animate().alpha(1f).setDuration(250).start()
+        main.postDelayed({ if (!pill.isFocused) pill.animate().alpha(0f).setDuration(300).withEndAction { pill.visibility = View.GONE }.start() }, 15_000)
+    }
+
     /** The avatar at the end of the top menu: the Nuvio profile whose Continue watching is shown. */
     private fun drawProfile() {
         val view = findViewById<TextView>(R.id.nav_profile)
@@ -892,6 +936,7 @@ class MainActivity : Activity() {
         if (appliedRevision != FlixSettings.revision(this)) applySettings()
         if (browsing) main.postDelayed(pauseForBackdrop, 1500)
         movieRows.refreshContinue()
+        if (!SetupActivity.needed(this)) main.postDelayed(checkNuvioApps, 4000)
         showUpdateDot()
         Thread {
             runCatching { Updater.check(applicationContext) }
@@ -1507,7 +1552,7 @@ class MainActivity : Activity() {
         /** How late a held-arrow repeat may arrive before it is dropped as part of a stall. */
         private const val STALE_REPEAT_MS = 150L
         /** Nuvio's package: com.nuvio.tv from GitHub, com.nuvio.app from the Play Store, com.nuvio.livetv for the NuvioPlusIPTV fork. */
-        private val NUVIO_PACKAGES = listOf("com.nuvio.tv", "com.nuvio.app", "com.nuvio.livetv")
+        private val NUVIO_PACKAGES = NuvioApps.KNOWN
         @Volatile var NUVIO = NUVIO_PACKAGES[0]; private set
 
         /**
@@ -1516,23 +1561,18 @@ class MainActivity : Activity() {
          * counts, so forks under a new name work without a Flix update.
          */
         fun findNuvio(pm: android.content.pm.PackageManager): String {
-            NUVIO = NUVIO_PACKAGES.firstOrNull { p -> runCatching { pm.getPackageInfo(p, 0) }.isSuccess }
+            NuvioApps.chosen?.takeIf { NuvioApps.installed(pm, it) }?.let { NUVIO = it; return it }
+            NUVIO = NUVIO_PACKAGES.firstOrNull { p -> NuvioApps.installed(pm, p) }
                 ?: findFork(pm) ?: NUVIO_PACKAGES[0]
             return NUVIO
         }
 
-        private const val NUVIO_ACTIVITY = "com.nuvio.tv.MainActivity"
         @Volatile private var forkChecked: Pair<String?, Long>? = null
 
-        /** A launchable app with Nuvio's main screen inside; checked at most once a minute. */
+        /** The best-scoring Nuvio-like app (see NuvioApps); checked at most once a minute. */
         private fun findFork(pm: android.content.pm.PackageManager): String? {
             forkChecked?.takeIf { System.currentTimeMillis() - it.second < 60_000 }?.let { return it.first }
-            val launchable = listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER).flatMap { cat ->
-                runCatching { pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(cat), 0) }.getOrDefault(emptyList())
-            }.map { it.activityInfo.packageName }.distinct()
-            val fork = launchable.firstOrNull { p ->
-                runCatching { pm.getActivityInfo(android.content.ComponentName(p, NUVIO_ACTIVITY), 0) }.isSuccess
-            }
+            val fork = NuvioApps.current(pm)
             forkChecked = fork to System.currentTimeMillis()
             return fork
         }

@@ -60,6 +60,7 @@ class SetupActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NuvioApps.load(this)
         step = savedInstanceState?.getInt("step") ?: 0
         val root = FrameLayout(this).apply { setBackgroundColor(0xFF06070A.toInt()); clipChildren = false }
         root.addView(mosaic(), FrameLayout.LayoutParams(-1, -1))
@@ -175,7 +176,7 @@ class SetupActivity : Activity() {
         visual.visibility = View.VISIBLE
         (primary.parent as View).visibility = View.VISIBLE
         when (step) {
-            0 -> {
+            0 -> if (!NuvioApps.setupPicked(this) && NuvioApps.scan(packageManager).size >= 2) nuvioPicker() else {
                 val signedIn = NuvioAccount.isSignedIn(this)
                 title.text = "Pick up where\nyou left off"
                 body.text = "Connect Nuvio and what you were watching waits on the home screen, one press from playing. " +
@@ -651,6 +652,63 @@ class SetupActivity : Activity() {
                 setPadding(px(12), px(6), px(12), px(6))
             }, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER).apply { leftMargin = px(150); topMargin = px(40) })
         }
+    }
+
+    /** Before signing in: with more than one Nuvio app on the TV, the user says which one Flix opens titles in. */
+    private fun nuvioPicker() {
+        val apps = NuvioApps.scan(packageManager)
+        var pick = NuvioApps.chosen?.takeIf { p -> apps.any { it.pkg == p } } ?: (apps.firstOrNull { it.opensTitles } ?: apps.first()).pkg
+        title.text = "Which Nuvio\nshould Flix use?"
+        body.text = "Flix found ${apps.size} Nuvio apps on this TV. Titles you pick on the home screen open in the one you choose. " +
+            "You can change it any time in Settings."
+        status(null)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false }
+        fun draw() {
+            list.removeAllViews()
+            for (a in apps) {
+                val on = a.pkg == pick
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    isFocusable = true
+                    setPadding(px(14), px(10), px(16), px(10))
+                    val idle = GradientDrawable().apply { cornerRadius = 16 * dp; setColor(if (on) 0x2EFFFFFF else 0x14FFFFFF); setStroke(px(2), if (on) RED else 0x1FFFFFFF) }
+                    val focused = GradientDrawable().apply { cornerRadius = 16 * dp; setColor(0x3DFFFFFF); setStroke(px(2), Color.WHITE) }
+                    background = StateListDrawable().apply {
+                        addState(intArrayOf(android.R.attr.state_focused), focused); addState(intArrayOf(), idle)
+                    }
+                    addView(ImageView(context).apply { a.icon?.let { setImageDrawable(it) } }, LinearLayout.LayoutParams(px(40), px(40)).apply { marginEnd = px(14) })
+                    addView(LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        addView(LinearLayout(context).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                            addView(text(a.label, 16f, bold = true))
+                            val (bg, fg) = when (a.kind) {
+                                NuvioApps.Kind.OFFICIAL -> 0x334ADE80 to GREEN
+                                NuvioApps.Kind.FORK -> 0x26FFFFFF to 0xFFD0D6E2.toInt()
+                                NuvioApps.Kind.NAME_ONLY -> 0x33F0B429 to 0xFFF0C46A.toInt()
+                            }
+                            addView(text(a.kind.label, 11f, bold = true, color = fg).apply {
+                                background = GradientDrawable().apply { cornerRadius = 8 * dp; setColor(bg) }
+                                setPadding(px(8), px(2), px(8), px(2))
+                            }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = px(8) })
+                        })
+                        val sub = listOfNotNull(a.version.takeIf { it.isNotBlank() }?.let { "v$it" },
+                            if (a.opensTitles) "opens titles" else "may not open titles from Flix").joinToString(" · ")
+                        addView(text(sub, 12f, alpha = 0.6f))
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
+                    if (on) addView(text("✓", 18f, bold = true, color = RED))
+                    setOnClickListener { pick = a.pkg; draw(); list.getChildAt(apps.indexOf(a))?.requestFocus() }
+                }
+                list.addView(card, LinearLayout.LayoutParams(-1, -2).apply { if (list.childCount > 0) topMargin = px(10) })
+            }
+        }
+        draw()
+        visual.addView(list, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        primary("Continue") { NuvioApps.choose(this, pick); NuvioApps.markSetupPicked(this); show() }
+        secondary("Decide later") { NuvioApps.markSetupPicked(this); show() }
+        list.post { list.getChildAt(apps.indexOfFirst { it.pkg == pick })?.requestFocus() }
     }
 
     private fun qr(content: String, size: Int): Bitmap {
