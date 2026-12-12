@@ -183,12 +183,20 @@ class AppRepository(private val context: Context) {
         favorites = if (pkg in favorites) favorites - pkg else favorites + pkg
     }
 
-    fun moveFavorite(pkg: String, delta: Int) {
+    /**
+     * Moves [pkg] one place among the favourites actually on screen ([visible]). The saved
+     * list also holds defaults that aren't installed; stepping over those moved the app
+     * past an invisible neighbour, so nothing seemed to happen.
+     */
+    fun moveFavorite(pkg: String, delta: Int, visible: List<String>) {
+        val at = visible.indexOf(pkg)
+        val neighbour = visible.getOrNull(at + delta) ?: return
+        if (at < 0) return
         val list = favorites.toMutableList()
-        val from = list.indexOf(pkg)
-        val to = from + delta
-        if (from < 0 || to !in list.indices) return
-        list.add(to, list.removeAt(from))
+        if (pkg !in list || neighbour !in list) return
+        list.remove(pkg)
+        val n = list.indexOf(neighbour)
+        list.add(if (delta > 0) n + 1 else n, pkg)
         favorites = list
     }
 

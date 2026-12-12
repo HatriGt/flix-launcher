@@ -1283,7 +1283,7 @@ class MainActivity : Activity() {
 
     /** Reorders a favourite and keeps focus on it as it moves. */
     private fun moveFavorite(app: AppEntry, delta: Int) {
-        repo.moveFavorite(app.packageName, delta)
+        repo.moveFavorite(app.packageName, delta, favoritesAdapter.items.map { it.packageName })
         bindRows()
         focusFavorite(favoritesAdapter.items.indexOfFirst { it.packageName == app.packageName })
     }
