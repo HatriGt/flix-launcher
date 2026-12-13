@@ -1,7 +1,6 @@
 package com.flix.launcher
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Build
@@ -47,13 +46,7 @@ object Report {
                 setPadding((24 * dp).toInt(), 0, 0, 0)
             }, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Report a problem")
-            .setView(view)
-            .setPositiveButton("Done", null)
-            .show()
-            // Alert dialogs are phone-narrow; widen it so the text sits beside the code.
-            .window?.setLayout((680 * dp).toInt(), android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+FlixSheet(activity, "Report a problem", widthDp = 680).add(view).buttons("Done" to {}).show()
     }
 
     private fun url(activity: Activity): String {

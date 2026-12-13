@@ -1,7 +1,6 @@
 package com.flix.launcher
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -76,25 +75,21 @@ object HomeButton {
     fun chooseDefault(activity: Activity) {
         val settings = Intent(Settings.ACTION_HOME_SETTINGS)
         if (settings.resolveActivity(activity.packageManager) != null && runCatching { activity.startActivity(settings) }.isSuccess) return
-        AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Make Flix your home app")
-            .setMessage("This TV has no setting for the home app. Press Home now: if the TV asks which app to use, choose Flix Launcher, then Always.\n\n" +
+FlixSheet(activity, "Make Flix your home app",
+            "This TV has no setting for the home app. Press Home now: if the TV asks which app to use, choose Flix Launcher, then Always.\n\n" +
                 "If it doesn't ask, run this once from a computer on the same network:\n\n$DEFAULT_COMMAND\n\n" +
-                "Or use Flix's Home switch in Accessibility instead.")
-            .setPositiveButton("Open Accessibility") { _, _ -> openAccessibility(activity) }
-            .setNegativeButton("Close", null)
+                "Or use Flix's Home switch in Accessibility instead.", widthDp = 640)
+            .buttons("Open Accessibility" to { openAccessibility(activity) }, "Close" to {})
             .show()
     }
 
     fun showBlockedHelp(activity: Activity) {
-        val dialog = AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Android is blocking the Home switch")
-            .setMessage("Flix Launcher is switched on in Accessibility, but this TV won't start it. Android does this for apps installed from a downloaded APK.\n\n" +
+        val sheet = FlixSheet(activity, "Android is blocking the Home switch",
+            "Flix Launcher is switched on in Accessibility, but this TV won't start it. Android does this for apps installed from a downloaded APK.\n\n" +
                 "To allow it, run this once from a computer on the same network, then switch Flix Launcher off and on again in Accessibility:\n\n$UNBLOCK_COMMAND" +
-                if (!isGoogleTv(activity)) "\n\nOr skip the switch: this TV can simply use Flix as its default home app." else "")
-            .setNegativeButton("Close", null)
-        if (!isGoogleTv(activity)) dialog.setPositiveButton("Make Flix the home app") { _, _ -> chooseDefault(activity) }
-        else dialog.setPositiveButton("Open Accessibility") { _, _ -> openAccessibility(activity) }
-        dialog.show()
+                if (!isGoogleTv(activity)) "\n\nOr skip the switch: this TV can simply use Flix as its default home app." else "", widthDp = 640)
+        if (!isGoogleTv(activity)) sheet.buttons("Make Flix the home app" to { chooseDefault(activity) }, "Close" to {})
+        else sheet.buttons("Open Accessibility" to { openAccessibility(activity) }, "Close" to {})
+        sheet.show()
     }
 }

@@ -1,7 +1,6 @@
 package com.flix.launcher
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -864,21 +863,21 @@ class SettingsActivity : Activity() {
             // The one in use wears a small tick.
             val cell = FrameLayout(this).apply {
                 clipChildren = false
-                addView(face, FrameLayout.LayoutParams(px(96), px(96)))
+                addView(face, FrameLayout.LayoutParams(px(80), px(80)))
                 if (i == chosen) addView(FrameLayout(context).apply {
-                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(RED); setStroke(px(2), 0xFF161A22.toInt()) }
+                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(RED); setStroke(px(2), 0xFF0C0A0C.toInt()) }
                     addView(ImageView(context).apply { setImageResource(R.drawable.ic_check) }, FrameLayout.LayoutParams(px(13), px(13), Gravity.CENTER))
                 }, FrameLayout.LayoutParams(px(26), px(26), Gravity.BOTTOM or Gravity.END))
             }
-            grid.addView(cell, android.widget.GridLayout.LayoutParams().apply { setMargins(px(10), px(10), px(10), px(10)) })
+            grid.addView(cell, android.widget.GridLayout.LayoutParams().apply { setMargins(px(9), px(8), px(9), px(8)) })
             if (i == chosen) face.post { face.requestFocus() }
         }
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             clipChildren = false
-            background = GradientDrawable().apply { cornerRadius = 22 * dp; setColor(0xF2161A22.toInt()); setStroke(px(1), 0x1FFFFFFF) }
+            background = FlixSheet.surface(dp)
             setPadding(px(24), px(20), px(24), px(20))
-            addView(text("Choose a picture", 22f, bold = true))
+            addView(text("Choose a picture", 20f, bold = true))
             addView(text("For “${profile.name.ifBlank { "this profile" }}”", 13f, alpha = 0.55f).apply { setPadding(0, px(4), 0, px(14)) })
             addView(grid)
         }
@@ -1120,30 +1119,19 @@ class SettingsActivity : Activity() {
     private fun pickBackup() {
         val backups = Backup.list(this)
         if (backups.isEmpty()) return toast("No backups yet. Copy one into Android/data/$packageName/files/backups")
-        val dialog = sheet()
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        backups.forEachIndexed { i, backup ->
-            val row = sheetRow(R.drawable.ic_restore, stamp.format(backup.created), ago(backup.created.time) + " · " + size(backup.file.length()),
-                badge = if (i == 0) "Latest" else null) { dialog.dismiss(); confirmRestore(backup) }
-            list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { if (i > 0) topMargin = px(8) })
-        }
-        val scroll = android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(list) }
-        // As tall as the backups need, up to about five rows; more scroll.
-        dialog.setContentView(sheetPanel(R.drawable.ic_restore, "Restore settings", "Pick a backup. You'll be asked before anything changes.", scroll,
-            maxListHeight = if (backups.size > 4) px(340) else -2))
-        dialog.show()
-        list.post { list.getChildAt(0)?.requestFocus() }
+        FlixSheet(this, "Restore settings", "Pick a backup. You'll be asked before anything changes.").apply {
+            if (backups.size > 5) scrollAfter(340)
+            backups.forEachIndexed { i, backup ->
+                row(stamp.format(backup.created), ago(backup.created.time) + " · " + size(backup.file.length()),
+                    note = if (i == 0) "Latest" else null, noteRed = true) { confirmRestore(backup) }
+            }
+        }.show()
     }
 
     private fun confirmRestore(backup: Backup.Saved) {
-        val dialog = sheet()
-        val buttons = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            clipChildren = false; clipToPadding = false
-            // Room for the focused button to grow without its edge being cut.
-            setPadding(px(6), px(4), px(6), px(4))
-            val restore = sheetButton("Restore", primary = true) {
-                dialog.dismiss()
+        FlixSheet(this, "Restore from ${stamp.format(backup.created)}?",
+            "Your current settings, favourites, rows and profile pictures are replaced by the ones in this backup. Your Nuvio sign-in stays as it is.").apply {
+            buttons("Restore" to {
                 Thread {
                     val result = runCatching { Backup.restore(this@SettingsActivity, backup) }
                     runOnUiThread {
@@ -1152,103 +1140,10 @@ class SettingsActivity : Activity() {
                             .onFailure { toast(it.message ?: "Couldn't restore that backup") }
                     }
                 }.start()
-            }
-            addView(restore)
-            addView(sheetButton("Cancel", primary = false) { dialog.dismiss() }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = px(12) })
-            post { restore.requestFocus() }
-        }
-        dialog.setContentView(sheetPanel(R.drawable.ic_restore, "Restore from ${stamp.format(backup.created)}?",
-            "Your current settings, favourites, rows and profile pictures are replaced by the ones in this backup. Your Nuvio sign-in stays as it is.",
-            buttons))
-        dialog.show()
+            }, "Cancel" to {})
+        }.show()
     }
 
-    // ---- Themed pop-ups (backup and restore, Nuvio app) ----
-
-    private fun sheet() = android.app.Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar).apply {
-        window?.apply {
-            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
-            setDimAmount(0.72f)
-        }
-    }
-
-    /** The pop-up's card: an icon tile, a title and a line, then [content]. Rises in as it opens. */
-    private fun sheetPanel(icon: Int, title: String, message: String, content: View, maxListHeight: Int = -2): View =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            clipChildren = false; clipToPadding = false
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFA1B202A.toInt(), 0xFA12161E.toInt())).apply {
-                cornerRadius = 24 * dp; setStroke(px(1), 0x1FFFFFFF)
-            }
-            setPadding(px(30), px(28), px(30), px(26))
-            minimumWidth = px(560)
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                // The icon stands on its own in Flix red: no tile behind it.
-                addView(ImageView(context).apply { setImageResource(icon); setColorFilter(RED) }, LinearLayout.LayoutParams(px(30), px(30)))
-                addView(text(title, 22f, bold = true), LinearLayout.LayoutParams(-2, -2).apply { marginStart = px(14) })
-            })
-            addView(text(message, 14f, alpha = 0.65f).apply { setLineSpacing(0f, 1.3f) }, LinearLayout.LayoutParams(px(500), -2).apply { topMargin = px(14) })
-            addView(content, LinearLayout.LayoutParams(-1, maxListHeight).apply { topMargin = px(22) })
-            alpha = 0f; translationY = 16 * dp; scaleX = 0.97f; scaleY = 0.97f
-            post { animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(RowRecyclerView.EASE).start() }
-        }
-
-    /** A focusable row in a pop-up list: icon, title, a line under it, an optional red badge. */
-    private fun sheetRow(icon: Int?, title: String, line: String, badge: String?, onClick: () -> Unit) = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        isFocusable = true
-        setPadding(px(16), px(14), px(18), px(14))
-        background = android.graphics.drawable.StateListDrawable().apply {
-            setEnterFadeDuration(140); setExitFadeDuration(140)
-            addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { cornerRadius = 14 * dp; setColor(Color.WHITE) })
-            addState(intArrayOf(), GradientDrawable().apply { cornerRadius = 14 * dp; setColor(0x0FFFFFFF) })
-        }
-        // A bare line icon, tinted like the text; null for a text-only row (never an icon in a box).
-        val iconView = icon?.let { ImageView(context).apply { setImageResource(it); setColorFilter(0xB3FFFFFF.toInt()) } }
-        val head = text(title, 17f, bold = true)
-        val sub = text(line, 13f, alpha = 0.6f)
-        iconView?.let { addView(it, LinearLayout.LayoutParams(px(22), px(22))) }
-        addView(LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(head); addView(sub, LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(2) })
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = if (iconView != null) px(16) else px(4) })
-        if (badge != null) addView(text(badge.uppercase(), 11f, bold = true).apply {
-            letterSpacing = 0.1f
-            background = GradientDrawable().apply { cornerRadius = 100 * dp; setColor(RED) }
-            setPadding(px(10), px(4), px(10), px(4))
-        })
-        // Focused: white card, dark text, the way Settings' rows light up.
-        setOnFocusChangeListener { _, has ->
-            val ink = if (has) 0xFF0B0E14.toInt() else Color.WHITE
-            head.setTextColor(ink); sub.setTextColor(ink)
-            iconView?.setColorFilter(if (has) 0xFF0B0E14.toInt() else 0xB3FFFFFF.toInt())
-        }
-        setOnClickListener { onClick() }
-    }
-
-    private fun sheetButton(label: String, primary: Boolean, onClick: () -> Unit) = TextView(this).apply {
-        text = label
-        textSize = 16f
-        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-        gravity = Gravity.CENTER
-        setPadding(px(30), px(12), px(30), px(12))
-        isFocusable = true
-        val idle = Color.WHITE
-        setTextColor(android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()), intArrayOf(0xFF0B0E14.toInt(), idle)))
-        background = android.graphics.drawable.StateListDrawable().apply {
-            setEnterFadeDuration(140); setExitFadeDuration(140)
-            addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { cornerRadius = 100 * dp; setColor(Color.WHITE) })
-            addState(intArrayOf(), GradientDrawable().apply {
-                cornerRadius = 100 * dp
-                if (primary) setColor(RED) else { setColor(0x1FFFFFFF); setStroke(px(1), 0x33FFFFFF) }
-            })
-        }
-        setOnFocusChangeListener { v, has -> v.animate().scaleX(if (has) 1.05f else 1f).scaleY(if (has) 1.05f else 1f).setDuration(160).start() }
-        setOnClickListener { onClick() }
-    }
 
     private fun ago(time: Long): String {
         val days = ((System.currentTimeMillis() - time) / 86_400_000L).toInt()
@@ -1273,10 +1168,10 @@ class SettingsActivity : Activity() {
         val dialog = android.app.Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar)
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply { cornerRadius = 22 * dp; setColor(0xF2161A22.toInt()); setStroke(px(1), 0x1FFFFFFF) }
+            background = FlixSheet.surface(dp)
             setPadding(px(22), px(20), px(22), px(16))
         }
-        panel.addView(text("Weather city", 22f, bold = true))
+        panel.addView(text("Weather city", 20f, bold = true))
         panel.addView(text("Search for your town, then pick it from the list", 13f, alpha = 0.55f).apply { setPadding(0, px(4), 0, px(14)) })
         val fieldBg = GradientDrawable().apply { cornerRadius = 14 * dp; setColor(0x14FFFFFF); setStroke(px(2), 0x26FFFFFF) }
         val input = EditText(this).apply {
@@ -1376,58 +1271,27 @@ class SettingsActivity : Activity() {
     }
 
     /** Which Nuvio app opens titles: Automatic, or any Nuvio or fork found on this TV. */
-    /**
-     * Settings › Nuvio app: a small pop-up in the same row style as the Settings list. Each app
-     * shows its logo (background cut away, never in a box), name, kind, version and package id.
-     */
+    /** Settings › Nuvio app: each Nuvio app on the TV with its bare logo, kind, version and package id. */
     private fun pickNuvioApp() {
-        val dialog = sheet()
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply { cornerRadius = 18 * dp; setColor(0xFA161A22.toInt()); setStroke(px(1), 0x1FFFFFFF) }
-            setPadding(px(18), px(18), px(18), px(14))
-        }
-        panel.addView(text("Nuvio app", 18f, bold = true).apply { setPadding(px(12), 0, 0, 0) })
-        panel.addView(text("Titles you pick on the home screen open in this app.", 12f, alpha = 0.55f)
-            .apply { setPadding(px(12), px(2), 0, px(10)) })
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        panel.addView(list)
         fun done() { applyToHome(); refresh(animate = false); content.post { focusRowTitled("Nuvio app") } }
-        fun row(logo: android.graphics.drawable.Drawable?, title: String, sub: String, chosen: Boolean, onClick: () -> Unit) = rowShell().apply {
-            minimumHeight = px(52)
-            setPadding(px(12), px(7), px(14), px(7))
-            addView(ImageView(context).apply { logo?.let { setImageDrawable(it) } },
-                LinearLayout.LayoutParams(px(26), px(26)).apply { marginEnd = px(14) })
-            addView(textBlock(title, sub), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            if (chosen) addView(text("In use", 12f, bold = true).apply { setTextColor(RED) })
-            setOnFocusChangeListener { v, has -> focusRow(v, has) }
-            setOnClickListener { onClick() }
-        }
-        fun fill() {
-            list.removeAllViews()
-            val apps = NuvioApps.scan(packageManager)
-            val pick = NuvioApps.chosen?.takeIf { p -> apps.any { it.pkg == p } }
-            val auto = apps.firstOrNull { it.opensTitles } ?: apps.firstOrNull()
-            list.addView(row(getDrawable(R.drawable.ic_o_tv)?.mutate()?.apply { alpha = 200 }, "Automatic",
-                auto?.let { "Uses ${it.label}, the best match" } ?: "No Nuvio app found yet", pick == null) {
-                NuvioApps.choose(this, null); dialog.dismiss(); done()
-            })
+        val apps = NuvioApps.scan(packageManager)
+        val pick = NuvioApps.chosen?.takeIf { p -> apps.any { it.pkg == p } }
+        val auto = apps.firstOrNull { it.opensTitles } ?: apps.firstOrNull()
+        fun line(res: Int) = getDrawable(res)?.mutate()?.apply { alpha = 200 }
+        FlixSheet(this, "Nuvio app", "Titles you pick on the home screen open in this app.").apply {
+            row("Automatic", auto?.let { "Uses ${it.label}, the best match" } ?: "No Nuvio app found yet", line(R.drawable.ic_o_tv),
+                note = if (pick == null) "In use" else null, noteRed = true) { NuvioApps.choose(this@SettingsActivity, null); done() }
             for (a in apps) {
                 val sub = listOfNotNull(a.kind.label, a.version.takeIf { it.isNotBlank() }?.let { "v$it" }, a.pkg,
                     if (a.opensTitles) null else "may not open titles").joinToString(" · ")
-                list.addView(row(a.icon?.let { bareLogo(it) }, a.label, sub, a.pkg == pick) {
-                    NuvioApps.choose(this, a.pkg); dialog.dismiss(); done()
-                })
+                row(a.label, sub, a.icon?.let { bareLogo(it) }, note = if (a.pkg == pick) "In use" else null, noteRed = true) {
+                    NuvioApps.choose(this@SettingsActivity, a.pkg); done()
+                }
             }
-            list.addView(row(getDrawable(R.drawable.ic_o_reset)?.mutate()?.apply { alpha = 200 }, "Rescan", "Look for Nuvio apps again", false) {
-                fill(); list.getChildAt(0)?.requestFocus(); toast("Found ${NuvioApps.scan(packageManager).size} Nuvio apps")
-            })
-        }
-        fill()
-        dialog.setContentView(panel)
-        dialog.window?.setLayout(px(520), ViewGroup.LayoutParams.WRAP_CONTENT)
-        dialog.show()
-        list.post { list.getChildAt(0)?.requestFocus() }
+            row("Rescan", "Look for Nuvio apps again", line(R.drawable.ic_o_reset)) {
+                toast("Found ${NuvioApps.scan(packageManager).size} Nuvio apps"); pickNuvioApp()
+            }
+        }.show()
     }
 
     /**
@@ -1470,16 +1334,14 @@ class SettingsActivity : Activity() {
     private fun showHiddenApps() {
         val hidden = repo.hidden.toList()
         if (hidden.isEmpty()) return toast("No hidden apps")
-        val labels = hidden.map { pkg ->
-            runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
-        }
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Tap an app to show it again")
-            .setItems(labels.toTypedArray()) { _, which ->
-                repo.unhide(hidden[which])
-                applyToHome(appsOnly = true)
+        FlixSheet(this, "Hidden apps", "Pick an app to show it in All apps again.").apply {
+            if (hidden.size > 6) scrollAfter(380)
+            for (pkg in hidden) {
+                val label = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+                val logo = runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull()?.let { bareLogo(it) }
+                row(label, pkg, logo) { repo.unhide(pkg); applyToHome(appsOnly = true) }
             }
-            .show()
+        }.show()
     }
 
     /** [appsOnly]: only favourites or hidden apps changed, so home needn't rebuild its movie rows. */

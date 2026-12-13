@@ -1,7 +1,6 @@
 package com.flix.launcher
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -273,33 +272,21 @@ class RowsActivity : Activity() {
             })
             add("Delete row" to { Addons.rows(this@RowsActivity).indexOfFirst { it.key == row.key }.let { Addons.remove(this@RowsActivity, it) } })
         }
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(row.title)
-            .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second(); changed(); render() }
-            .show()
+        FlixSheet(this, row.title).apply {
+            actions.forEach { (label, action) -> row(label) { action(); changed(); render() } }
+        }.show()
     }
 
     private fun addonMenu(manifest: String, name: String) {
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(name)
-            .setItems(arrayOf("Remove this addon and all its rows")) { _, _ ->
-                Addons.removeAddon(this, manifest); changed(); render()
-            }.show()
+        FlixSheet(this, name).apply {
+            row("Remove this addon", "Takes away all of its rows") { Addons.removeAddon(this@RowsActivity, manifest); changed(); render() }
+        }.show()
     }
 
     private fun askForUrl() {
-        val input = EditText(this).apply {
-            hint = "https://…/manifest.json"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            setSingleLine()
-        }
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Addon manifest URL")
-            .setMessage("Tip: scanning the QR code lets you paste it from your phone.")
-            .setView(input)
-            .setPositiveButton("Add") { _, _ -> addUrl(input.text.toString()) }
-            .setNegativeButton("Cancel", null)
-            .showWithKeyboard(input)
+        val sheet = FlixSheet(this, "Add an addon", "Type its manifest URL. Scanning the QR code lets you paste it from your phone instead.")
+        val input = sheet.input("https://…/manifest.json", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+        sheet.buttons("Add" to { addUrl(input.text.toString()) }, "Cancel" to {}).show()
     }
 
     private fun addUrl(url: String) {
