@@ -662,7 +662,13 @@ class SetupActivity : Activity() {
         body.text = "Flix found ${apps.size} Nuvio apps on this TV. Titles you pick on the home screen open in the one you choose. " +
             "You can change it any time in Settings."
         status(null)
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false }
+        // One dark panel, like every other step's picture, so the collage doesn't show through the cards.
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false
+            background = GradientDrawable().apply { cornerRadius = 22 * dp; setColor(0xB30E1117.toInt()); setStroke(px(1), 0x1FFFFFFF) }
+            setPadding(px(16), px(16), px(16), px(16))
+            elevation = 20 * dp
+        }
         fun draw() {
             list.removeAllViews()
             for (a in apps) {
@@ -694,8 +700,9 @@ class SetupActivity : Activity() {
                                 setPadding(px(8), px(2), px(8), px(2))
                             }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = px(8) })
                         })
+                        // Same line as Settings › Nuvio app: the version, and a warning only when there's one to give.
                         val sub = listOfNotNull(a.version.takeIf { it.isNotBlank() }?.let { "v$it" },
-                            if (a.opensTitles) "opens titles" else "may not open titles from Flix").joinToString(" · ")
+                            if (a.opensTitles) null else "may not open titles from Flix").joinToString(" · ")
                         addView(text(sub, 12f, alpha = 0.6f))
                     }, LinearLayout.LayoutParams(0, -2, 1f))
                     if (on) addView(text("✓", 18f, bold = true, color = RED))

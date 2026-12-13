@@ -548,10 +548,12 @@ class MainActivity : Activity() {
                 android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (84 * dp).toInt() })
             nuvioNotice = this
         }
-        val color = if (switchTo != null || info) 0xE61D2633.toInt() else 0xE63A1D1D.toInt()
+        // Warnings use the Home-button banner's red; news and reminders a calm navy.
+        val warning = switchTo == null && !info
+        val color = if (warning) 0xE6B3261E.toInt() else 0xE61D2633.toInt()
         pill.background = android.graphics.drawable.StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_focused), android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = 24 * dp; setColor(color); setStroke((3 * dp).toInt(), android.graphics.Color.WHITE)
+                cornerRadius = 24 * dp; setColor(if (warning) 0xF2B3261E.toInt() else color); setStroke((3 * dp).toInt(), android.graphics.Color.WHITE)
             })
             addState(intArrayOf(), android.graphics.drawable.GradientDrawable().apply { cornerRadius = 24 * dp; setColor(color) })
         }
