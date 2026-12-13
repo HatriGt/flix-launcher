@@ -79,10 +79,11 @@ It's small (an APK of about 2 MB, with only RecyclerView, ZXing for the sign-in 
 ### 🎬 Films & shows
 - **Featured carousel** of top-rated titles, on or off
 - **Rows from any Stremio-compatible addon**; Cinemeta's popular lists are the default
-- **Top 10** row and genre filter
+- **Top 10** row and genre filter; the row it's ranked from skips those ten, so nothing repeats
 - **Continue watching** from your Nuvio account, with progress bars
+- **Profiles** from your Nuvio account, switched from the top bar
 - **Trailers** play behind the selected title, with sound and start delay options
-- OK opens the title in [Nuvio](https://nuvio.tv)
+- OK opens the title in [Nuvio](https://nuvio.tv), or in a **Nuvio fork** you choose
 
 </td>
 </tr>
@@ -149,7 +150,7 @@ Open them from the settings button at the end of the top bar.
 | Section | What you can change |
 |---|---|
 | **Home screen** | Icon shape and size, app names, colour glow, focus animation, All apps tile |
-| **Movies & shows** | Nuvio account, addon rows and order, featured carousel, Continue watching, Top 10, genre, trailers (on/off, delay, sound), backdrop preview, poster size, hidden titles |
+| **Movies & shows** | Nuvio account, which Nuvio app opens titles (official or a fork), addon rows and order, featured carousel, Continue watching, Top 10, genre, trailers (on/off, delay, sound), backdrop preview, poster size, hidden titles |
 | **Clock & weather** | Clock style and format, greeting, date, sun arc, weather, forecast, units |
 | **Wallpaper** | Photos, aerial video by category, or plain; shuffle, dimming, scene names, idle timer |
 | **About** | Back up and restore every setting, favourite and addon row |
@@ -224,6 +225,10 @@ Install Flix Launcher and make it your home screen (see [Make it your home scree
 <summary><b>Does it work with Nuvio, NuvioPlusIPTV and Stremio addons?</b></summary>
 
 Yes. Sign in with your Nuvio account to get Continue watching and your addons' rows on the home screen, and OK on a title opens it in Nuvio. It works with Nuvio from GitHub, the Play Store and the NuvioPlusIPTV fork. Rows come from any Stremio-protocol addon you've added in Nuvio.
+
+If you have more than one Nuvio app (the official one and a fork, say), Flix finds them all. Pick which one opens titles during setup or in **Settings › Movies & shows › Nuvio app**; Automatic uses the best match. When a new fork is installed or the chosen one is removed, Flix tells you on the home screen.
+
+Nuvio doesn't yet let other apps choose its profile, so after you switch profile in Flix, pick the same profile in Nuvio too and your progress saves to the right one.
 </details>
 
 <details>
