@@ -105,6 +105,7 @@ It's small (an APK of about 2 MB, with only RecyclerView, ZXing for the sign-in 
 - **About 270 aerial videos** (Apple TV, Amazon and community aerials): nature, sea, cities, space and art
 - **Photo backgrounds** from the Bing archive: landscapes or cities
 - Streamed when shown, never stored, so they take no space
+- The video pauses behind film artwork and picks up again without a hitch when you go back to your apps
 - Fades into a full-screen scenery mode when idle
 
 </td>
