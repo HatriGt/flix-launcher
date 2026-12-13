@@ -27,17 +27,17 @@ object Report {
     fun show(activity: Activity) {
         val url = url(activity)
         val dp = activity.resources.displayMetrics.density
-        val size = (260 * dp).toInt()
+        val size = (200 * dp).toInt()
         val view = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding((24 * dp).toInt(), (16 * dp).toInt(), (24 * dp).toInt(), 0)
+            setPadding((12 * dp).toInt(), (4 * dp).toInt(), (12 * dp).toInt(), 0)
             addView(ImageView(activity).apply {
                 setImageBitmap(qr(url, size))
                 setBackgroundColor(Color.WHITE)
-                val pad = (12 * dp).toInt()
+                val pad = (10 * dp).toInt()
                 setPadding(pad, pad, pad, pad)
-            }, LinearLayout.LayoutParams(size + (24 * dp).toInt(), size + (24 * dp).toInt()))
+            }, LinearLayout.LayoutParams(size + (20 * dp).toInt(), size + (20 * dp).toInt()))
             addView(TextView(activity).apply {
                 text = "Scan with your phone's camera. It opens a bug report with this TV's details and Flix's recent errors filled in. " +
                     "Describe what happened, then submit it (you'll need a GitHub account)."
@@ -46,7 +46,7 @@ object Report {
                 setPadding((24 * dp).toInt(), 0, 0, 0)
             }, LinearLayout.LayoutParams(0, -2, 1f))
         }
-FlixSheet(activity, "Report a problem", widthDp = 680).add(view).buttons("Done" to {}).show()
+FlixSheet(activity, "Report a problem", widthDp = 600).add(view).buttons("Done" to {}).show()
     }
 
     private fun url(activity: Activity): String {

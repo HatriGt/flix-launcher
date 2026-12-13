@@ -46,6 +46,10 @@ class FlixSheet(private val activity: Activity, title: String, message: String? 
         setPadding(px(20), px(22), px(20), px(16))
     }
     private var buttonBar: LinearLayout? = null
+    private var focusButton = 0
+
+    /** Which button starts focused; use it to start on Cancel when the first button can't be undone. */
+    fun startOn(button: Int) = apply { focusButton = button }
     private var maxBodyHeight = -2
 
     init {
@@ -151,7 +155,7 @@ class FlixSheet(private val activity: Activity, title: String, message: String? 
             if (box != null) box.post {
                 box.requestFocus()
                 activity.getSystemService(InputMethodManager::class.java).showSoftInput(box, InputMethodManager.SHOW_IMPLICIT)
-            } else (firstFocusable(body) ?: buttonBar?.getChildAt(0))?.requestFocus()
+            } else (if (focusButton > 0) buttonBar?.getChildAt(focusButton) else firstFocusable(body) ?: buttonBar?.getChildAt(0))?.requestFocus()
         }
         keyboardFor?.setOnClickListener { activity.getSystemService(InputMethodManager::class.java).showSoftInput(it, InputMethodManager.SHOW_IMPLICIT) }
         dialog.show()

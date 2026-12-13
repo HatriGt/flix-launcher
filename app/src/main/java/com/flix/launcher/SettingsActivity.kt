@@ -1141,6 +1141,7 @@ class SettingsActivity : Activity() {
                     }
                 }.start()
             }, "Cancel" to {})
+            startOn(1) // Restoring replaces everything, so OK by habit must not do it.
         }.show()
     }
 
