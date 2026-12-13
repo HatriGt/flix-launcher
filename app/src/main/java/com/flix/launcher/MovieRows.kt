@@ -269,7 +269,9 @@ class MovieRows(
         if (row.source !== CONTINUE && billboard.view.parent != null) billboard.offer(titles)
         if (row.source === CONTINUE && billboard.view.parent != null) billboard.resumeWith(titles.firstOrNull { it.id != SIGN_IN.id })
         val hidden = Catalog.hiddenTitles(activity)
-        val visible = titles.filter { it.id !in hidden }
+        // The row Top 10 is ranked from skips the ten already shown there, so it doesn't repeat them.
+        val inTop = if (row.source === topFrom) topRow?.adapter?.items?.map { it.id }?.toSet().orEmpty() else emptySet()
+        val visible = titles.filter { it.id !in hidden && it.id !in inTop }
         staged(row) {
             row.adapter.items = visible
             val match = typeFilter == null || row.source.type == typeFilter || row.source === CONTINUE
