@@ -4,6 +4,13 @@ All notable changes to Flix Launcher are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.27] - 2026-12-13
+
+### Fixed
+- The home screen no longer freezes for about a second when moving from the movie rows back up to the apps with a video wallpaper.
+- Up from the first movie row goes to your first app, not whichever app sits above the card.
+- The wallpaper video's play, pause and stop no longer run on the main thread.
+
 ## [1.0.26] - 2026-12-13
 
 ### Changed

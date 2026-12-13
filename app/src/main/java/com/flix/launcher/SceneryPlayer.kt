@@ -35,27 +35,39 @@ class SceneryPlayer(
         if (view.holder.surface?.isValid == true) start()
     }
 
+    /*
+     * start(), pause() and release() are calls into Android's media server that wait for it.
+     * While a clip streams over https the server can be busy on a slow read for most of a
+     * second, and on the main thread that froze the home screen on every move between the apps
+     * and the movie rows (the clip pauses behind a backdrop). They run here instead, in order.
+     */
+    private val control = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     fun play() {
         wantPlay = true
-        if (prepared) mp?.start()
+        val p = mp ?: return
+        if (prepared) control.execute { runCatching { if (wantPlay && !released) p.start() } }
     }
 
     fun pause() {
         wantPlay = false
-        if (prepared) runCatching { mp?.pause() }
+        val p = mp ?: return
+        if (prepared) control.execute { runCatching { if (!wantPlay && !released) p.pause() } }
     }
 
     fun release() {
         released = true
         view.removeCallbacks(skip)
         view.holder.removeCallback(this)
-        mp?.apply {
-            setOnPreparedListener(null); setOnInfoListener(null)
-            setOnCompletionListener(null); setOnErrorListener(null)
-            release()
-        }
+        val p = mp
         mp = null
         prepared = false
+        p?.apply {
+            setOnPreparedListener(null); setOnInfoListener(null)
+            setOnCompletionListener(null); setOnErrorListener(null)
+        }
+        control.execute { runCatching { p?.release() } }
+        control.shutdown()
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
@@ -91,7 +103,7 @@ class SceneryPlayer(
                 prepared = true
                 failuresInARow = 0
                 fitCrop()
-                if (wantPlay) it.start()
+                if (wantPlay) control.execute { runCatching { if (wantPlay && !released) it.start() } }
             }
             player.setOnInfoListener { _, what, _ ->
                 if (!released && what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) onFirstFrame()

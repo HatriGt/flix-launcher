@@ -83,7 +83,9 @@ class MainActivity : Activity() {
         if (!browsing) return@Runnable
         scrim.visibility = View.INVISIBLE
         if (hero.backdropEnabled) {
-            videoView.visibility = View.INVISIBLE
+            // The video's surface stays: hiding it destroys it, and handing the player a new one
+            // on the way back up blocks the main thread while the stream is busy (about a second
+            // on every return to the apps). The paused video costs nothing to keep.
             veil.visibility = View.INVISIBLE
             imageView.visibility = View.INVISIBLE
         }
@@ -1141,6 +1143,12 @@ class MainActivity : Activity() {
                     // Up from the first row: to the billboard's Play button, else the dock as before.
                     val bb = movieRows.billboard
                     if (bb.view.visibility == View.VISIBLE) { bb.play.requestFocus(); return true }
+                    // Otherwise the first app, not whichever app happens to sit above the card.
+                    val first = favoritesList.findViewHolderForAdapterPosition(0)?.itemView
+                    if (first != null) {
+                        favoritesList.scrollToPosition(0)
+                        first.requestFocus(); return true
+                    }
                     return false
                 }
                 if (i >= visible.size) return true // nothing below: stay
