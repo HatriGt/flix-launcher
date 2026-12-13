@@ -1185,11 +1185,9 @@ class SettingsActivity : Activity() {
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                addView(FrameLayout(context).apply {
-                    background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(RED, 0xFF8C0610.toInt())).apply { cornerRadius = 14 * dp }
-                    addView(ImageView(context).apply { setImageResource(icon); setColorFilter(Color.WHITE) }, FrameLayout.LayoutParams(px(24), px(24), Gravity.CENTER))
-                }, LinearLayout.LayoutParams(px(48), px(48)))
-                addView(text(title, 22f, bold = true), LinearLayout.LayoutParams(-2, -2).apply { marginStart = px(16) })
+                // The icon stands on its own in Flix red: no tile behind it.
+                addView(ImageView(context).apply { setImageResource(icon); setColorFilter(RED) }, LinearLayout.LayoutParams(px(30), px(30)))
+                addView(text(title, 22f, bold = true), LinearLayout.LayoutParams(-2, -2).apply { marginStart = px(14) })
             })
             addView(text(message, 14f, alpha = 0.65f).apply { setLineSpacing(0f, 1.3f) }, LinearLayout.LayoutParams(px(500), -2).apply { topMargin = px(14) })
             addView(content, LinearLayout.LayoutParams(-1, maxListHeight).apply { topMargin = px(22) })
@@ -1198,7 +1196,7 @@ class SettingsActivity : Activity() {
         }
 
     /** A focusable row in a pop-up list: icon, title, a line under it, an optional red badge. */
-    private fun sheetRow(icon: Int, title: String, line: String, badge: String?, image: android.graphics.drawable.Drawable? = null, onClick: () -> Unit) = LinearLayout(this).apply {
+    private fun sheetRow(icon: Int?, title: String, line: String, badge: String?, onClick: () -> Unit) = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         isFocusable = true
@@ -1208,15 +1206,15 @@ class SettingsActivity : Activity() {
             addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply { cornerRadius = 14 * dp; setColor(Color.WHITE) })
             addState(intArrayOf(), GradientDrawable().apply { cornerRadius = 14 * dp; setColor(0x0FFFFFFF) })
         }
-        // An app's own icon keeps its colours; a line icon is tinted like the text.
-        val iconView = ImageView(context).apply { if (image != null) setImageDrawable(image) else { setImageResource(icon); setColorFilter(0xB3FFFFFF.toInt()) } }
+        // A bare line icon, tinted like the text; null for a text-only row (never an icon in a box).
+        val iconView = icon?.let { ImageView(context).apply { setImageResource(it); setColorFilter(0xB3FFFFFF.toInt()) } }
         val head = text(title, 17f, bold = true)
         val sub = text(line, 13f, alpha = 0.6f)
-        addView(iconView, if (image != null) LinearLayout.LayoutParams(px(32), px(32)).apply { marginStart = -px(5); marginEnd = -px(5) } else LinearLayout.LayoutParams(px(22), px(22)))
+        iconView?.let { addView(it, LinearLayout.LayoutParams(px(22), px(22))) }
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(head); addView(sub, LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(2) })
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = px(16) })
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = if (iconView != null) px(16) else px(4) })
         if (badge != null) addView(text(badge.uppercase(), 11f, bold = true).apply {
             letterSpacing = 0.1f
             background = GradientDrawable().apply { cornerRadius = 100 * dp; setColor(RED) }
@@ -1226,7 +1224,7 @@ class SettingsActivity : Activity() {
         setOnFocusChangeListener { _, has ->
             val ink = if (has) 0xFF0B0E14.toInt() else Color.WHITE
             head.setTextColor(ink); sub.setTextColor(ink)
-            if (image == null) iconView.setColorFilter(if (has) 0xFF0B0E14.toInt() else 0xB3FFFFFF.toInt())
+            iconView?.setColorFilter(if (has) 0xFF0B0E14.toInt() else 0xB3FFFFFF.toInt())
         }
         setOnClickListener { onClick() }
     }
@@ -1389,16 +1387,16 @@ class SettingsActivity : Activity() {
             val apps = NuvioApps.scan(packageManager)
             val pick = NuvioApps.chosen?.takeIf { p -> apps.any { it.pkg == p } }
             val auto = apps.firstOrNull { it.opensTitles } ?: apps.firstOrNull()
-            add(sheetRow(R.drawable.ic_o_tv, "Automatic", auto?.let { "Uses ${it.label}, the best match" } ?: "No Nuvio app found yet",
+            add(sheetRow(null, "Automatic", auto?.let { "Uses ${it.label}, the best match" } ?: "No Nuvio app found yet",
                 badge = if (pick == null) "In use" else null) { NuvioApps.choose(this, null); dialog.dismiss(); done() })
             for (a in apps) {
                 val line = listOfNotNull(a.kind.label, a.version.takeIf { it.isNotBlank() }?.let { "v$it" },
                     if (a.opensTitles) null else "may not open titles from Flix").joinToString(" · ")
-                add(sheetRow(R.drawable.ic_o_tv, a.label, line, badge = if (a.pkg == pick) "In use" else null, image = a.icon) {
+                add(sheetRow(null, a.label, line, badge = if (a.pkg == pick) "In use" else null) {
                     NuvioApps.choose(this, a.pkg); dialog.dismiss(); done()
                 })
             }
-            add(sheetRow(R.drawable.ic_o_reset, "Rescan", "Look for Nuvio apps again", badge = null) {
+            add(sheetRow(null, "Rescan", "Look for Nuvio apps again", badge = null) {
                 fill(); list.getChildAt(0)?.requestFocus(); toast("Found ${NuvioApps.scan(packageManager).size} Nuvio apps")
             })
         }

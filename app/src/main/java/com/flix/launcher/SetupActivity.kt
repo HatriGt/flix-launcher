@@ -677,13 +677,12 @@ class SetupActivity : Activity() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     isFocusable = true
-                    setPadding(px(14), px(10), px(16), px(10))
+                    setPadding(px(20), px(12), px(18), px(12))
                     val idle = GradientDrawable().apply { cornerRadius = 16 * dp; setColor(if (on) 0x2EFFFFFF else 0x14FFFFFF); setStroke(px(2), if (on) RED else 0x1FFFFFFF) }
                     val focused = GradientDrawable().apply { cornerRadius = 16 * dp; setColor(0x3DFFFFFF); setStroke(px(2), Color.WHITE) }
                     background = StateListDrawable().apply {
                         addState(intArrayOf(android.R.attr.state_focused), focused); addState(intArrayOf(), idle)
                     }
-                    addView(ImageView(context).apply { a.icon?.let { setImageDrawable(it) } }, LinearLayout.LayoutParams(px(40), px(40)).apply { marginEnd = px(14) })
                     addView(LinearLayout(context).apply {
                         orientation = LinearLayout.VERTICAL
                         addView(LinearLayout(context).apply {
