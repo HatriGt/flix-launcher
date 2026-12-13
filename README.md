@@ -63,7 +63,7 @@ It's small (an APK of about 2 MB, with only RecyclerView, ZXing for the sign-in 
   <img src="docs/nuvio-app.webp" alt="Nuvio app picker: Automatic, or one of the Nuvio apps on the TV with its version and package id" width="49%">
 </p>
 
-<p align="center"><sub>Captured on a Sony BRAVIA (Android TV 14, 2 GB). Home, Shows, TV (with Nuvio+IPTV), setup, settings and the Nuvio app picker.</sub></p>
+<p align="center"><sub>Captured on a Sony BRAVIA (Android TV 14, 2 GB). Home, Shows, TV (with Nuvio+IPTV), setup, settings and the Nuvio variant or fork picker.</sub></p>
 
 ## Features
 
@@ -231,7 +231,7 @@ Install Flix Launcher and make it your home screen (see [Make it your home scree
 
 Yes. Sign in with your Nuvio account to get Continue watching and your addons' rows on the home screen, and OK on a title opens it in Nuvio. It works with Nuvio from GitHub, the Play Store and the NuvioPlusIPTV fork. Rows come from any Stremio-protocol addon you've added in Nuvio.
 
-If you have more than one Nuvio app (the official one and a fork, say), Flix finds them all. Pick which one opens titles during setup or in **Settings › Movies & shows › Nuvio app**; Automatic uses the best match. When a new fork is installed or the chosen one is removed, Flix tells you on the home screen.
+If you have more than one Nuvio app (the official one and a fork, say), Flix finds them all. Pick which one opens titles during setup or in **Settings › Movies & shows › Nuvio variant or fork**; Automatic uses the best match. When a new fork is installed or the chosen one is removed, Flix tells you on the home screen.
 
 Nuvio doesn't yet let other apps choose its profile, so after you switch profile in Flix, pick the same profile in Nuvio too and your progress saves to the right one.
 </details>

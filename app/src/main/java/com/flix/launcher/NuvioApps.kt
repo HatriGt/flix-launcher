@@ -105,7 +105,7 @@ object NuvioApps {
         if (seen == null || pick != null) return null // first run, or the user already chose
         val fresh = apps.firstOrNull { it.pkg !in seen && it.opensTitles } ?: return null
         if (apps.size < 2) return null
-        return "Found ${fresh.label}. To use it for titles, pick it in Settings › Nuvio app" to fresh
+        return "Found ${fresh.label}. To use it for titles, pick it in Settings › Nuvio variant or fork" to fresh
     }
 
     private fun rememberSeen(c: Context, pkgs: List<String>) {

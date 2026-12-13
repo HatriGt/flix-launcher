@@ -373,7 +373,7 @@ class SettingsActivity : Activity() {
 
         // Movies & shows
         add(Entry(1, null, "Nuvio account sign in login profile continue watching") { nuvioCard() })
-        act(1, null, "Nuvio app", nuvioAppSummary(), R.drawable.ic_o_tv, "nuvio fork app choose which player plus mod") { pickNuvioApp() }
+        act(1, null, "Nuvio variant or fork", nuvioAppSummary(), R.drawable.ic_o_tv, "nuvio fork app variant choose which player plus mod") { pickNuvioApp() }
         NuvioAccount.profile(this@SettingsActivity)?.takeIf { NuvioAccount.isSignedIn(this@SettingsActivity) }?.let { profile ->
             add(Entry(1, null, "profile picture avatar face image photo cartoon character") { pictureRow(profile) })
         }
@@ -1274,12 +1274,12 @@ class SettingsActivity : Activity() {
     /** Which Nuvio app opens titles: Automatic, or any Nuvio or fork found on this TV. */
     /** Settings › Nuvio app: each Nuvio app on the TV with its bare logo, kind, version and package id. */
     private fun pickNuvioApp() {
-        fun done() { applyToHome(); refresh(animate = false); content.post { focusRowTitled("Nuvio app") } }
+        fun done() { applyToHome(); refresh(animate = false); content.post { focusRowTitled("Nuvio variant or fork") } }
         val apps = NuvioApps.scan(packageManager)
         val pick = NuvioApps.chosen?.takeIf { p -> apps.any { it.pkg == p } }
         val auto = apps.firstOrNull { it.opensTitles } ?: apps.firstOrNull()
         fun line(res: Int) = getDrawable(res)?.mutate()?.apply { alpha = 200 }
-        FlixSheet(this, "Nuvio app", "Titles you pick on the home screen open in this app.").apply {
+        FlixSheet(this, "Nuvio variant or fork", "Titles you pick on the home screen open in this app.").apply {
             row("Automatic", auto?.let { "Uses ${it.label}, the best match" } ?: "No Nuvio app found yet", line(R.drawable.ic_o_tv),
                 note = if (pick == null) "In use" else null, noteRed = true) { NuvioApps.choose(this@SettingsActivity, null); done() }
             for (a in apps) {
