@@ -4,6 +4,13 @@ All notable changes to Flix Launcher are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.26] - 2026-12-13
+
+### Changed
+- Settings › Movies & shows › "Nuvio app" is now called "Nuvio variant or fork"
+- No icons in boxes anywhere in Settings: the Nuvio account page (Switch profile, Sign out and the Nuvio logo) and the row numbers in Addons & rows are plain now
+- Every film wallpaper has its own thumbnail in the wallpaper list, from a well-known film in that category
+
 ## [1.0.25] - 2026-12-13
 
 ### Added
