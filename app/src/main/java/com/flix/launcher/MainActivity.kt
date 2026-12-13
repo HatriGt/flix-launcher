@@ -537,7 +537,7 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    private fun showNuvioNotice(message: String, switchTo: NuvioApps.App?) {
+    private fun showNuvioNotice(message: String, switchTo: NuvioApps.App?, info: Boolean = false) {
         val dp = resources.displayMetrics.density
         val pill = nuvioNotice ?: TextView(this).apply {
             textSize = 14f
@@ -548,14 +548,14 @@ class MainActivity : Activity() {
                 android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (84 * dp).toInt() })
             nuvioNotice = this
         }
-        val color = if (switchTo != null) 0xE61D2633.toInt() else 0xE63A1D1D.toInt()
+        val color = if (switchTo != null || info) 0xE61D2633.toInt() else 0xE63A1D1D.toInt()
         pill.background = android.graphics.drawable.StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_focused), android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = 24 * dp; setColor(color); setStroke((3 * dp).toInt(), android.graphics.Color.WHITE)
             })
             addState(intArrayOf(), android.graphics.drawable.GradientDrawable().apply { cornerRadius = 24 * dp; setColor(color) })
         }
-        pill.text = (if (switchTo != null) "✦  " else "⚠  ") + message
+        pill.text = (if (switchTo != null || info) "✦  " else "⚠  ") + message
         pill.setOnClickListener {
             if (switchTo != null) {
                 NuvioApps.choose(this, switchTo.pkg)
@@ -597,6 +597,9 @@ class MainActivity : Activity() {
                         drawProfile()
                         movieRows.clearContinue()
                         movieRows.refreshContinue(force = true)
+                        // Nuvio keeps its own profile and can't be told which one to use, so
+                        // without this the title would play (and save progress) under another.
+                        showNuvioNotice("Watching as ${p.name}. Pick ${p.name} in Nuvio too, so your progress saves there", null, info = true)
                     }
                 }
             }
