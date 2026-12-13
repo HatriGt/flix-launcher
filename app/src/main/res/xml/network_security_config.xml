@@ -1,8 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Plain http is allowed because IPTV providers (the TV tab's channels, guide and live
      preview) are any host, and almost all serve over http. Flix's own services, addons and
-     sign-ins all use https addresses in the code; the aerial videos are rewritten to http on
-     sylvan.apple.com (Apple signs it with its own root, which Android does not trust). -->
+     sign-ins all use https addresses in the code.
+     Apple's aerial videos (sylvan.apple.com) are signed by Apple's own root certificate,
+     which Android doesn't ship, and the server now redirects plain http to https. So for that
+     one host only, Apple's root is trusted as well as the system's. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true" />
+    <domain-config>
+        <domain includeSubdomains="false">sylvan.apple.com</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/apple_root_ca" />
+        </trust-anchors>
+    </domain-config>
 </network-security-config>

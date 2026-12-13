@@ -4,6 +4,24 @@ All notable changes to Flix Launcher are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.25] - 2026-12-13
+
+### Added
+- Nuvio forks: Flix finds Nuvio forks installed on the TV and lets you choose which one opens titles (during setup, in Settings › Nuvio app, and a notice on Home when one is installed or removed)
+- After switching profile in Flix, a reminder to pick the same profile in Nuvio so your progress saves there
+
+### Changed
+- Every pop-up now has the same look as Settings (same background, rows and buttons), replacing Android's stock dialogs
+- Settings icons no longer sit on boxes; the Nuvio app picker is smaller and shows each app's logo, version and package id
+- The row Top 10 is ranked from no longer repeats those ten titles
+- Restoring a backup asks with Cancel selected, so pressing OK by habit doesn't replace your settings
+
+### Fixed
+- Video wallpapers often showed nothing: Apple's aerial videos stopped loading after Apple moved them to https, and the Apple video list had been renamed
+- Titles now open in Nuvio forks, not only in the official app
+- Continue watching finds titles from the Nuvio profile's own addons too
+- Move left/right in favourites skips apps that aren't installed (#4)
+
 ## [1.0.24] - 2026-11-25
 
 ### Fixed

@@ -21,7 +21,7 @@ object VideoFeed {
     private const val WEEK = 7 * 24 * 3600_000L
 
     /** Each list and the copy of its clips that every TV can decode (1080p H.264 where offered). */
-    private val SOURCES = listOf("tvos26" to "url-1080-H264", "comm1" to "url-1080-H264", "fireos8" to "url-1080-SDR")
+    private val SOURCES = listOf("tvos27" to "url-1080-H264", "comm1" to "url-1080-H264", "fireos8" to "url-1080-SDR")
 
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -96,9 +96,9 @@ object VideoFeed {
             val assets = runCatching { JSONObject(download("$LISTS$name.json")).getJSONArray("assets") }.getOrNull() ?: continue
             for (i in 0 until assets.length()) {
                 val a = assets.getJSONObject(i)
-                // Apple signs its aerial server with its own root certificate, which Android
-                // doesn't trust; the same files are served over plain HTTP.
-                val url = a.optString(key).replace("https://sylvan.apple.com/", "http://sylvan.apple.com/")
+                // Apple's server is https-only now; its own root certificate is trusted for that
+                // host in network_security_config.xml.
+                val url = a.optString(key)
                 if (url.isEmpty()) continue
                 val kind = a.optString("scene").takeIf { it in SCENES } ?: continue
                 val title = a.optString("accessibilityLabel").ifEmpty { a.optString("title") }.replace('\t', ' ')
