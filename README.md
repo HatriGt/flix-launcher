@@ -58,7 +58,12 @@ It's small (an APK of about 2 MB, with only RecyclerView, ZXing for the sign-in 
   <img src="docs/settings.webp" alt="Flix settings: sections, wallpaper list and searching for trailer settings" width="49%">
 </p>
 
-<p align="center"><sub>Captured on a Sony BRAVIA (Android TV 14, 2 GB). Home, Shows, TV (with Nuvio+IPTV), setup and settings.</sub></p>
+<p align="center">
+  <img src="docs/settings-movies.webp" alt="Settings, Movies and shows: Nuvio account connected, which Nuvio app opens titles, profile picture and addon rows" width="49%">
+  <img src="docs/nuvio-app.webp" alt="Nuvio app picker: Automatic, or one of the Nuvio apps on the TV with its version and package id" width="49%">
+</p>
+
+<p align="center"><sub>Captured on a Sony BRAVIA (Android TV 14, 2 GB). Home, Shows, TV (with Nuvio+IPTV), setup, settings and the Nuvio app picker.</sub></p>
 
 ## Features
 
