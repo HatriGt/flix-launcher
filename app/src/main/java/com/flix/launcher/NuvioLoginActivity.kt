@@ -92,11 +92,9 @@ class NuvioLoginActivity : Activity() {
         body.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            // Nuvio's mark on its own, its icon's dark square cut away; never in a box.
             addView(ImageView(context).apply {
-                logo?.let(::setImageDrawable)
-                background = GradientDrawable().apply { cornerRadius = 14 * dp; setColor(0xFF0B0F1A.toInt()) }
-                clipToOutline = true
-                scaleType = ImageView.ScaleType.CENTER_CROP
+                logo?.let { setImageDrawable(FlixSheet.bareLogo(context, it, px(56) * 2)) }
             }, LinearLayout.LayoutParams(px(56), px(56)))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -369,12 +367,11 @@ class NuvioLoginActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
-    /** A settings-style row: icon tile that turns red on focus, label, chevron. */
+    /** A settings-style row: bare line icon, label, chevron. */
     private fun button(label: String, iconRes: Int, subtitle: String? = null, onClick: () -> Unit): View {
-        val tileBg = GradientDrawable().apply { cornerRadius = 11 * dp; setColor(0x14FFFFFF) }
+        // A bare line icon, no tile behind it: the row itself lights up on focus.
         val tile = FrameLayout(this).apply {
-            background = tileBg
-            addView(ImageView(context).apply { setImageResource(iconRes); alpha = 0.92f }, FrameLayout.LayoutParams(px(20), px(20), Gravity.CENTER))
+            addView(ImageView(context).apply { setImageResource(iconRes); alpha = 0.92f }, FrameLayout.LayoutParams(px(22), px(22), Gravity.CENTER))
         }
         val bg = GradientDrawable().apply { cornerRadius = 14 * dp; setColor(Color.TRANSPARENT) }
         return LinearLayout(this).apply {
@@ -395,7 +392,6 @@ class NuvioLoginActivity : Activity() {
             setOnFocusChangeListener { _, has ->
                 bg.setColor(if (has) 0x24FFFFFF else Color.TRANSPARENT)
                 bg.setStroke(px(1), if (has) 0x33FFFFFF else Color.TRANSPARENT)
-                tileBg.setColor(if (has) RED else 0x14FFFFFF)
             }
             setOnClickListener { onClick() }
             setOnKeyListener { _, keyCode, event ->

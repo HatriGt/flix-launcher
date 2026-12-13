@@ -183,8 +183,8 @@ class RowsActivity : Activity() {
 
     private fun rowView(row: Addons.Row, position: Int?, count: Int): View {
         val kind = if (row.type == "series") "Series" else row.type.replaceFirstChar { it.uppercase() }
-        // Rows on the home screen show their place in the tile; the others show a row icon.
-        val tileBg = GradientDrawable().apply { cornerRadius = 11 * dp; setColor(0x14FFFFFF) }
+        // Rows on the home screen show their place as a bare number; the others a bare row icon. No box.
+        val tileBg = GradientDrawable().apply { setColor(Color.TRANSPARENT) }
         val tile = FrameLayout(this).apply {
             background = tileBg
             if (position != null) addView(text("$position", 14f, bold = true).apply { gravity = Gravity.CENTER },

@@ -203,5 +203,27 @@ class FlixSheet(private val activity: Activity, title: String, message: String? 
             intArrayOf(0xFA170C0E.toInt(), 0xFC0C0A0C.toInt(), 0xFD09090A.toInt())).apply {
             cornerRadius = 20 * dp; setStroke((1 * dp).toInt(), 0x1AFFFFFF)
         }
+
+        /**
+         * An app's logo without the square its icon is painted on: the colour in the icon's
+         * corner (its background) fades to transparent, leaving the mark itself. Icons already
+         * transparent at the corner come back unchanged. Never put the result in a box.
+         */
+        fun bareLogo(context: android.content.Context, icon: Drawable, size: Int): Drawable {
+            val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+            icon.setBounds(0, 0, size, size); icon.draw(android.graphics.Canvas(bmp))
+            val bg = bmp.getPixel(2, 2)
+            if (Color.alpha(bg) >= 200) {
+                val px = IntArray(size * size); bmp.getPixels(px, 0, size, 0, 0, size, size)
+                for (i in px.indices) {
+                    val c = px[i]
+                    val d = Math.abs(Color.red(c) - Color.red(bg)) + Math.abs(Color.green(c) - Color.green(bg)) + Math.abs(Color.blue(c) - Color.blue(bg))
+                    val a = ((d - 24) * 255 / 60).coerceIn(0, 255)
+                    px[i] = (Math.min(a, Color.alpha(c)) shl 24) or (c and 0xFFFFFF)
+                }
+                bmp.setPixels(px, 0, size, 0, 0, size, size)
+            }
+            return android.graphics.drawable.BitmapDrawable(context.resources, bmp)
+        }
     }
 }

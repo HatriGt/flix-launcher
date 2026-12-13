@@ -1295,27 +1295,7 @@ class SettingsActivity : Activity() {
         }.show()
     }
 
-    /**
-     * An app's logo without the square its icon is painted on: the colour in the icon's corner
-     * (its background) fades to transparent, leaving the mark itself. Icons that are already
-     * transparent at the corner come back unchanged.
-     */
-    private fun bareLogo(icon: android.graphics.drawable.Drawable): android.graphics.drawable.Drawable {
-        val size = px(26) * 2
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        icon.setBounds(0, 0, size, size); icon.draw(android.graphics.Canvas(bmp))
-        val bg = bmp.getPixel(2, 2)
-        if (Color.alpha(bg) < 200) return android.graphics.drawable.BitmapDrawable(resources, bmp)
-        val px = IntArray(size * size); bmp.getPixels(px, 0, size, 0, 0, size, size)
-        for (i in px.indices) {
-            val c = px[i]
-            val d = Math.abs(Color.red(c) - Color.red(bg)) + Math.abs(Color.green(c) - Color.green(bg)) + Math.abs(Color.blue(c) - Color.blue(bg))
-            val a = ((d - 24) * 255 / 60).coerceIn(0, 255)
-            px[i] = (Math.min(a, Color.alpha(c)) shl 24) or (c and 0xFFFFFF)
-        }
-        bmp.setPixels(px, 0, size, 0, 0, size, size)
-        return android.graphics.drawable.BitmapDrawable(resources, bmp)
-    }
+    private fun bareLogo(icon: android.graphics.drawable.Drawable) = FlixSheet.bareLogo(this, icon, px(26) * 2)
 
     /** Focuses the row whose title is [title], if it is on screen. */
     private fun focusRowTitled(title: String) {
