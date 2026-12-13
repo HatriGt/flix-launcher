@@ -48,8 +48,10 @@ object NuvioAccount {
         if (!p.contains("profile_index")) null else Profile(p.getInt("profile_index", 1), p.getString("profile_name", "").orEmpty(), p.getInt("profile_color", 0xFF4F7CFF.toInt()))
     }
 
-    fun setProfile(context: Context, profile: Profile) =
+    fun setProfile(context: Context, profile: Profile) {
+        addonBases = null
         prefs(context).edit().putInt("profile_index", profile.index).putString("profile_name", profile.name).putInt("profile_color", profile.color).apply()
+    }
 
     fun signOut(context: Context) {
         // Keeps the public anon key: it isn't tied to the account and saves a fetch next sign-in.
@@ -57,6 +59,7 @@ object NuvioAccount {
         prefs(context).edit().clear().apply { anon?.let { putString("anon_key", it) } }.apply()
         context.cacheDir.listFiles()?.filter { it.name.startsWith("continue_") }?.forEach { it.delete() }
         LiveTv.forget(context)
+        addonBases = null
     }
 
     // ---- Continue watching, kept on the TV so the row shows at once on a cold start ----
@@ -172,6 +175,22 @@ object NuvioAccount {
     }.getOrNull()
 
     // ---- Continue watching ----
+
+    @Volatile private var addonBases: Pair<Long, List<String>>? = null
+
+    /**
+     * Base URLs of the chosen profile's Nuvio addons, so titles from addons that aren't among
+     * Flix's rows can still be looked up. Asked of Nuvio at most every ten minutes.
+     */
+    private fun nuvioAddonBases(context: Context): List<String> {
+        addonBases?.let { (at, bases) -> if (System.currentTimeMillis() - at < 10 * 60_000L) return bases }
+        val bases = runCatching {
+            addonUrls(context).map { it.replaceFirst("http://", "https://").substringBefore("?").removeSuffix("/manifest.json").removeSuffix("/") }
+                .filter { it.startsWith("https://") }
+        }.getOrNull() ?: return addonBases?.second.orEmpty()
+        addonBases = System.currentTimeMillis() to bases
+        return bases
+    }
 
     /** Unfinished titles for the chosen profile, newest first, with artwork from Cinemeta. */
     fun continueWatching(context: Context): List<Catalog.Title> {
@@ -325,7 +344,8 @@ object NuvioAccount {
             }
         }
         val bases = if (id.startsWith("tt")) listOf(CINEMETA)
-        else Addons.rows(context).map { it.base }.distinct().filter { it != CINEMETA && !it.startsWith("nuvio:") }
+        else (Addons.rows(context).map { it.base } + nuvioAddonBases(context))
+            .distinct().filter { it != CINEMETA && !it.startsWith("nuvio:") }
         for (base in bases) {
             val found = runCatching {
                 val body = request(context, "$base/meta/$type/${java.net.URLEncoder.encode(id, "UTF-8")}.json", null, bearer = null, apikey = false)
