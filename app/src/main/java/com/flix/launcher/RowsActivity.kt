@@ -394,15 +394,16 @@ class RowsActivity : Activity() {
         val look = looks[row] ?: return
         look.bg.setColor(if (has) 0x24FFFFFF else Color.TRANSPARENT)
         look.bg.setStroke(px(1), if (has) 0x33FFFFFF else Color.TRANSPARENT)
-        look.tile?.setColor(if (has) RED else 0x14FFFFFF)
+        look.tile?.setColor(Color.TRANSPARENT)
     }
 
     private fun iconTile(iconRes: Int): Pair<View, GradientDrawable> {
-        val bg = GradientDrawable().apply { cornerRadius = 11 * dp; setColor(0x14FFFFFF) }
+        // A bare line icon: no tile behind it, focused or not (the row itself lights up).
+        val bg = GradientDrawable().apply { setColor(Color.TRANSPARENT) }
         val view = FrameLayout(this).apply {
             background = bg
             addView(ImageView(context).apply { setImageResource(iconRes); alpha = 0.92f },
-                FrameLayout.LayoutParams(px(20), px(20), Gravity.CENTER))
+                FrameLayout.LayoutParams(px(22), px(22), Gravity.CENTER))
         }
         return view to bg
     }

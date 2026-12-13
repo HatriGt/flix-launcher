@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -537,16 +538,17 @@ class SettingsActivity : Activity() {
         val look = row.tag as Look
         look.bg.setColor(if (has) 0x24FFFFFF else Color.TRANSPARENT)
         look.bg.setStroke(px(1), if (has) 0x33FFFFFF else Color.TRANSPARENT)
-        look.tile?.setColor(if (has) RED else 0x14FFFFFF)
+        look.tile?.setColor(Color.TRANSPARENT)
     }
 
-    /** A line icon on a soft square tile, which takes the brand red when its row is focused. */
+    /** A line icon in a fixed-size slot so rows line up; deliberately no tile or box behind it. */
     private fun iconTile(iconRes: Int): Pair<View, GradientDrawable> {
-        val bg = GradientDrawable().apply { cornerRadius = 11 * dp; setColor(0x14FFFFFF) }
+        // A bare line icon: no tile behind it, focused or not (the row itself lights up).
+        val bg = GradientDrawable().apply { setColor(Color.TRANSPARENT) }
         val view = FrameLayout(this).apply {
             background = bg
             addView(ImageView(context).apply { setImageResource(iconRes); alpha = 0.92f },
-                FrameLayout.LayoutParams(px(20), px(20), Gravity.CENTER))
+                FrameLayout.LayoutParams(px(22), px(22), Gravity.CENTER))
         }
         return view to bg
     }
@@ -808,11 +810,9 @@ class SettingsActivity : Activity() {
         val signedIn = NuvioAccount.isSignedIn(this)
         val profile = NuvioAccount.profile(this)?.name
         val logo = runCatching { packageManager.getApplicationIcon(MainActivity.findNuvio(packageManager)) }.getOrNull()
-        val art = if (logo != null) ImageView(this).apply {
-            setImageDrawable(logo)
-            background = GradientDrawable().apply { cornerRadius = 11 * dp; setColor(0xFF0B0F1A.toInt()) }
-            clipToOutline = true
-            scaleType = ImageView.ScaleType.CENTER_CROP
+        // Nuvio's mark on its own, its icon's dark square cut away; never in a box.
+        val art = if (logo != null) FrameLayout(this).apply {
+            addView(ImageView(context).apply { setImageDrawable(bareLogo(logo)) }, FrameLayout.LayoutParams(px(30), px(30), Gravity.CENTER))
         } else iconTile(R.drawable.ic_s_film).first
         return heroRow(
             art = art,
@@ -1376,37 +1376,80 @@ class SettingsActivity : Activity() {
     }
 
     /** Which Nuvio app opens titles: Automatic, or any Nuvio or fork found on this TV. */
-    /** Settings › Nuvio app: Automatic, each Nuvio app on the TV, and Rescan, in the same pop-up as Restore. */
+    /**
+     * Settings › Nuvio app: a small pop-up in the same row style as the Settings list. Each app
+     * shows its logo (background cut away, never in a box), name, kind, version and package id.
+     */
     private fun pickNuvioApp() {
         val dialog = sheet()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply { cornerRadius = 18 * dp; setColor(0xFA161A22.toInt()); setStroke(px(1), 0x1FFFFFFF) }
+            setPadding(px(18), px(18), px(18), px(14))
+        }
+        panel.addView(text("Nuvio app", 18f, bold = true).apply { setPadding(px(12), 0, 0, 0) })
+        panel.addView(text("Titles you pick on the home screen open in this app.", 12f, alpha = 0.55f)
+            .apply { setPadding(px(12), px(2), 0, px(10)) })
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        panel.addView(list)
         fun done() { applyToHome(); refresh(animate = false); content.post { focusRowTitled("Nuvio app") } }
-        fun add(row: View) = list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { if (list.childCount > 0) topMargin = px(8) })
+        fun row(logo: android.graphics.drawable.Drawable?, title: String, sub: String, chosen: Boolean, onClick: () -> Unit) = rowShell().apply {
+            minimumHeight = px(52)
+            setPadding(px(12), px(7), px(14), px(7))
+            addView(ImageView(context).apply { logo?.let { setImageDrawable(it) } },
+                LinearLayout.LayoutParams(px(26), px(26)).apply { marginEnd = px(14) })
+            addView(textBlock(title, sub), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            if (chosen) addView(text("In use", 12f, bold = true).apply { setTextColor(RED) })
+            setOnFocusChangeListener { v, has -> focusRow(v, has) }
+            setOnClickListener { onClick() }
+        }
         fun fill() {
             list.removeAllViews()
             val apps = NuvioApps.scan(packageManager)
             val pick = NuvioApps.chosen?.takeIf { p -> apps.any { it.pkg == p } }
             val auto = apps.firstOrNull { it.opensTitles } ?: apps.firstOrNull()
-            add(sheetRow(null, "Automatic", auto?.let { "Uses ${it.label}, the best match" } ?: "No Nuvio app found yet",
-                badge = if (pick == null) "In use" else null) { NuvioApps.choose(this, null); dialog.dismiss(); done() })
+            list.addView(row(getDrawable(R.drawable.ic_o_tv)?.mutate()?.apply { alpha = 200 }, "Automatic",
+                auto?.let { "Uses ${it.label}, the best match" } ?: "No Nuvio app found yet", pick == null) {
+                NuvioApps.choose(this, null); dialog.dismiss(); done()
+            })
             for (a in apps) {
-                val line = listOfNotNull(a.kind.label, a.version.takeIf { it.isNotBlank() }?.let { "v$it" },
-                    if (a.opensTitles) null else "may not open titles from Flix").joinToString(" · ")
-                add(sheetRow(null, a.label, line, badge = if (a.pkg == pick) "In use" else null) {
+                val sub = listOfNotNull(a.kind.label, a.version.takeIf { it.isNotBlank() }?.let { "v$it" }, a.pkg,
+                    if (a.opensTitles) null else "may not open titles").joinToString(" · ")
+                list.addView(row(a.icon?.let { bareLogo(it) }, a.label, sub, a.pkg == pick) {
                     NuvioApps.choose(this, a.pkg); dialog.dismiss(); done()
                 })
             }
-            add(sheetRow(null, "Rescan", "Look for Nuvio apps again", badge = null) {
+            list.addView(row(getDrawable(R.drawable.ic_o_reset)?.mutate()?.apply { alpha = 200 }, "Rescan", "Look for Nuvio apps again", false) {
                 fill(); list.getChildAt(0)?.requestFocus(); toast("Found ${NuvioApps.scan(packageManager).size} Nuvio apps")
             })
         }
         fill()
-        val scroll = android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(list) }
-        dialog.setContentView(sheetPanel(R.drawable.ic_o_tv, "Nuvio app",
-            "Titles you pick on the home screen open in this app. Your Nuvio sign-in and Continue watching stay the same.", scroll,
-            maxListHeight = if (list.childCount > 5) px(400) else -2))
+        dialog.setContentView(panel)
+        dialog.window?.setLayout(px(520), ViewGroup.LayoutParams.WRAP_CONTENT)
         dialog.show()
         list.post { list.getChildAt(0)?.requestFocus() }
+    }
+
+    /**
+     * An app's logo without the square its icon is painted on: the colour in the icon's corner
+     * (its background) fades to transparent, leaving the mark itself. Icons that are already
+     * transparent at the corner come back unchanged.
+     */
+    private fun bareLogo(icon: android.graphics.drawable.Drawable): android.graphics.drawable.Drawable {
+        val size = px(26) * 2
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        icon.setBounds(0, 0, size, size); icon.draw(android.graphics.Canvas(bmp))
+        val bg = bmp.getPixel(2, 2)
+        if (Color.alpha(bg) < 200) return android.graphics.drawable.BitmapDrawable(resources, bmp)
+        val px = IntArray(size * size); bmp.getPixels(px, 0, size, 0, 0, size, size)
+        for (i in px.indices) {
+            val c = px[i]
+            val d = Math.abs(Color.red(c) - Color.red(bg)) + Math.abs(Color.green(c) - Color.green(bg)) + Math.abs(Color.blue(c) - Color.blue(bg))
+            val a = ((d - 24) * 255 / 60).coerceIn(0, 255)
+            px[i] = (Math.min(a, Color.alpha(c)) shl 24) or (c and 0xFFFFFF)
+        }
+        bmp.setPixels(px, 0, size, 0, 0, size, size)
+        return android.graphics.drawable.BitmapDrawable(resources, bmp)
     }
 
     /** Focuses the row whose title is [title], if it is on screen. */
