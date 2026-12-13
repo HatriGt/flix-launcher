@@ -737,7 +737,7 @@ class MainActivity : Activity() {
             overridePendingTransition(0, 0)
             return
         }
-        val intent = (if (details) null else runCatching { title.nuvioStreamIntent() }.getOrNull()?.takeIf { it.resolveActivity(packageManager) != null })
+        val intent = (if (details) null else runCatching { title.nuvioStreamIntent() }.getOrNull()?.takeIf { packageManager.resolveActivity(it, 0) != null })
             ?: Intent(Intent.ACTION_VIEW, Uri.parse(title.nuvioUri)).setPackage(MainActivity.NUVIO)
         if (intent.resolveActivity(packageManager) == null) {
             Toast.makeText(this, "Install Nuvio to watch this", Toast.LENGTH_SHORT).show()

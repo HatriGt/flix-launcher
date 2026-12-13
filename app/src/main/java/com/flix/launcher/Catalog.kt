@@ -41,6 +41,8 @@ object Catalog {
          * Continue watching row does (launchMode "stream"). A film or a known episode goes to
          * its streams; a series with no episode chosen gets its page, to pick one. Older Nuvio
          * versions without that screen are opened with [nuvioUri] instead.
+         * Check it with PackageManager.resolveActivity, not Intent.resolveActivity: the latter
+         * returns the component as given without checking it exists (forks have no such screen).
          */
         fun nuvioStreamIntent(): android.content.Intent {
             val videoId = when {
