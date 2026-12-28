@@ -67,6 +67,31 @@ object Catalog {
                 }
         }
 
+        /**
+         * How to open this title in the chosen app, best first: Nuvio's stream list, its title
+         * page, then a stremio:// link for forks (Nuviofy) that don't take nuvio:// ones.
+         * Null when the app takes none of them. [details] skips the stream list.
+         */
+        fun openIntent(pm: android.content.pm.PackageManager, details: Boolean = false): android.content.Intent? {
+            fun view(uri: String) = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(uri)).setPackage(MainActivity.NUVIO)
+            return sequence {
+                if (!details) runCatching { nuvioStreamIntent() }.getOrNull()?.let { yield(it) }
+                yield(view(nuvioUri))
+                yield(view(stremioUri))
+            }.firstOrNull { pm.resolveActivity(it, 0) != null }
+        }
+
+        private val stremioUri: String
+            get() {
+                fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
+                val video = when {
+                    type == "movie" -> id
+                    season != null && episode != null -> "$id:$season:$episode"
+                    else -> null
+                }
+                return "stremio:///detail/$type/${enc(id)}" + video?.let { "/${enc(it)}" }.orEmpty()
+            }
+
         /** Opens the title's page in Nuvio, ready to pick a stream and play. */
         val nuvioUri: String
             get() {

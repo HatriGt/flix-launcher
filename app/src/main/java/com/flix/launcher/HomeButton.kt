@@ -54,16 +54,26 @@ object HomeButton {
         State.OFF -> if (isGoogleTv(context)) "Not set up: Home opens Google TV" else "Not set up: Home opens another app"
     }
 
+    /**
+     * The switch was tried and is still off. Some Android 13+ TVs flip it straight back off for
+     * apps installed from an APK, which leaves no trace for [State.BLOCKED] to see.
+     */
+    fun switchWontStay(context: Context) = android.os.Build.VERSION.SDK_INT >= 33 && isGoogleTv(context) &&
+        state(context) == State.OFF && context.getSharedPreferences("flix", Context.MODE_PRIVATE).getBoolean(TRIED, false)
+
+    private const val TRIED = "home_switch_tried"
+
     /** Opens the screen that fixes it: the home app picker on plain Android TV, otherwise Accessibility. */
     fun fix(activity: Activity) {
         when {
-            state(activity) == State.BLOCKED -> showBlockedHelp(activity)
+            state(activity) == State.BLOCKED || switchWontStay(activity) -> showBlockedHelp(activity)
             !isGoogleTv(activity) -> chooseDefault(activity)
             else -> openAccessibility(activity)
         }
     }
 
     fun openAccessibility(activity: Activity) {
+        activity.getSharedPreferences("flix", Context.MODE_PRIVATE).edit().putBoolean(TRIED, true).apply()
         runCatching { activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
     }
 
@@ -84,8 +94,10 @@ FlixSheet(activity, "Make Flix your home app",
     }
 
     fun showBlockedHelp(activity: Activity) {
+        val problem = if (state(activity) == State.BLOCKED) "Flix Launcher is switched on in Accessibility, but this TV won't start it."
+            else "If Flix Launcher's switch in Accessibility turns itself off again, this TV is refusing it."
         val sheet = FlixSheet(activity, "Android is blocking the Home switch",
-            "Flix Launcher is switched on in Accessibility, but this TV won't start it. Android does this for apps installed from a downloaded APK.\n\n" +
+            "$problem Android does this for apps installed from a downloaded APK.\n\n" +
                 "To allow it, run this once from a computer on the same network, then switch Flix Launcher off and on again in Accessibility:\n\n$UNBLOCK_COMMAND" +
                 if (!isGoogleTv(activity)) "\n\nOr skip the switch: this TV can simply use Flix as its default home app." else "", widthDp = 640)
         if (!isGoogleTv(activity)) sheet.buttons("Make Flix the home app" to { chooseDefault(activity) }, "Close" to {})

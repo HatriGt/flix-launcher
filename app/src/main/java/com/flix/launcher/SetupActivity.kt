@@ -227,10 +227,13 @@ class SetupActivity : Activity() {
                 val state = HomeButton.state(this)
                 val on = HomeButton.works(this)
                 val googleTv = HomeButton.isGoogleTv(this)
+                val wontStay = HomeButton.switchWontStay(this)
                 title.text = "One press\nto your show"
                 body.text = when {
                     state == HomeButton.State.BLOCKED -> "Flix is switched on in Accessibility, but this TV won't start it. " +
                         "Android does this for apps installed from a downloaded APK. There's a one-time fix."
+                    wontStay -> "The switch is still off. If it turns itself off again, this TV is blocking apps " +
+                        "installed from a downloaded APK. There's a one-time fix."
                     googleTv -> "Google TV sends Home to its own screen, full of things to buy. Switch on \"Flix Launcher\" in " +
                         "Accessibility and Home brings you back here instead. It only listens for the Home key."
                     else -> "Make Flix your home app and the Home button brings you straight back to what you watch. " +
@@ -239,7 +242,7 @@ class SetupActivity : Activity() {
                 status(if (on) "Home opens Flix" else null)
                 when {
                     on -> primary("Continue") { next() }
-                    state == HomeButton.State.BLOCKED -> primary("Show me the fix") { HomeButton.showBlockedHelp(this) }
+                    state == HomeButton.State.BLOCKED || wontStay -> primary("Show me the fix") { HomeButton.showBlockedHelp(this) }
                     googleTv -> primary("Open Accessibility") { HomeButton.openAccessibility(this) }
                     else -> primary("Make Flix the home app") { HomeButton.chooseDefault(this) }
                 }

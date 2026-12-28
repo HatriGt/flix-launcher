@@ -4,6 +4,13 @@ All notable changes to Flix Launcher are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.29] - 2026-12-28
+
+### Fixed
+- Forks that only take `stremio://` links, such as Nuviofy, now open the film or show you pick.
+- With five or more Nuvio profiles, every face fits on screen and can be selected.
+- If the Home switch in Accessibility won't stay on (some Android 13+ TVs), Flix now shows the one-time fix.
+
 ## [1.0.28] - 2026-12-28
 
 ### Fixed
@@ -285,5 +292,7 @@ First public release.
 - Icons redrawn once into GPU bitmaps: about 54 MB of memory on a 2 GB TV
 - Favourite apps appear before the rest of the app list is drawn
 
+[1.0.29]: https://github.com/HatriGt/flix-launcher/releases/tag/v1.0.29
+[1.0.28]: https://github.com/HatriGt/flix-launcher/releases/tag/v1.0.28
 [1.0.1]: https://github.com/HatriGt/flix-launcher/releases/tag/v1.0.1
 [1.0.0]: https://github.com/HatriGt/flix-launcher/releases/tag/v1.0.0

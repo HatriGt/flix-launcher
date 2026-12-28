@@ -53,6 +53,9 @@ object NuvioApps {
         val linkApps = runCatching {
             pm.queryIntentActivities(Intent(Intent.ACTION_VIEW, Uri.parse("nuvio://detail/movie/tt0111161")), 0)
         }.getOrDefault(emptyList()).map { it.activityInfo.packageName }.toSet()
+        val stremioApps = runCatching {
+            pm.queryIntentActivities(Intent(Intent.ACTION_VIEW, Uri.parse("stremio:///detail/movie/tt0111161")), 0)
+        }.getOrDefault(emptyList()).map { it.activityInfo.packageName }.toSet()
 
         return launchable.mapNotNull { pkg ->
             val info = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: return@mapNotNull null
@@ -60,7 +63,8 @@ object NuvioApps {
             val kind = when {
                 pkg in KNOWN -> Kind.OFFICIAL
                 pkg in linkApps || hasNuvioScreen(pm, pkg) -> Kind.FORK
-                soundsLikeNuvio(label) || soundsLikeNuvio(pkg) -> Kind.NAME_ONLY
+                // Stremio itself takes these links too, so the name still has to say Nuvio.
+                soundsLikeNuvio(label) || soundsLikeNuvio(pkg) -> if (pkg in stremioApps) Kind.FORK else Kind.NAME_ONLY
                 else -> return@mapNotNull null
             }
             val version = runCatching { pm.getPackageInfo(pkg, 0).versionName }.getOrNull().orEmpty()

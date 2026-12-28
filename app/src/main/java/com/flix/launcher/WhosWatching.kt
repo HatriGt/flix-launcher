@@ -23,6 +23,13 @@ object WhosWatching {
         fun px(v: Int) = (v * dp).toInt()
         val dialog = Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen)
         val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; clipChildren = false; clipToPadding = false }
+        // Every face must fit on screen: at full size five are wider than a TV, and the ones
+        // past the edge couldn't be reached. Shrink tiles and gaps to share the width.
+        val screen = (activity.resources.displayMetrics.widthPixels / dp).toInt()
+        val slot = minOf(248, (screen - 64) / profiles.size.coerceAtLeast(1))
+        val gap = if (slot >= 248) 22 else 6
+        val inner = slot - 2 * gap - 24
+        val faceSize = minOf(132, inner)
         for (p in profiles) {
             val face = ImageView(activity).apply { foreground = ProfilePicture.ring(dp); isDuplicateParentStateEnabled = true }
             ProfilePicture.into(face, p)
@@ -30,6 +37,8 @@ object WhosWatching {
             val name = TextView(activity).apply {
                 text = p.name.ifBlank { "Profile ${p.index}" }
                 textSize = 17f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER
                 setTextColor(if (isCurrent) Color.WHITE else 0xFF9A9A9A.toInt())
                 typeface = Typeface.create("sans-serif-medium", if (isCurrent) Typeface.BOLD else Typeface.NORMAL)
@@ -41,8 +50,8 @@ object WhosWatching {
                 isFocusable = true
                 clipChildren = false; clipToPadding = false
                 setPadding(px(12), px(12), px(12), px(12))
-                addView(face, LinearLayout.LayoutParams(px(132), px(132)))
-                addView(name, LinearLayout.LayoutParams(px(180), -2))
+                addView(face, LinearLayout.LayoutParams(px(faceSize), px(faceSize)))
+                addView(name, LinearLayout.LayoutParams(px(minOf(180, inner)), -2))
                 setOnFocusChangeListener { v, has ->
                     v.animate().scaleX(if (has) 1.12f else 1f).scaleY(if (has) 1.12f else 1f).setDuration(220).setInterpolator(RowRecyclerView.EASE).start()
                     name.setTextColor(if (has || isCurrent) Color.WHITE else 0xFF9A9A9A.toInt())
@@ -53,7 +62,7 @@ object WhosWatching {
                     override fun onViewDetachedFromWindow(v: View) {}
                 })
             }
-            row.addView(tile, LinearLayout.LayoutParams(-2, -2).apply { marginStart = px(22); marginEnd = px(22) })
+            row.addView(tile, LinearLayout.LayoutParams(-2, -2).apply { marginStart = px(gap); marginEnd = px(gap) })
         }
         val page = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
