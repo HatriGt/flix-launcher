@@ -4,6 +4,14 @@ All notable changes to Flix Launcher are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.28] - 2026-12-28
+
+### Fixed
+- Scrolling in the Apps tab no longer jumps or overshoots: the grid was scrolling inside itself while the page also scrolled.
+- Down from the apps row on the Apps tab goes into the grid, instead of losing the highlight on a hidden movie row.
+- Up and Down in the grid move one line at a time and stop at the last line.
+- Lines scrolled past are cut off below the menu instead of fading over it.
+
 ## [1.0.27] - 2026-12-13
 
 ### Fixed

@@ -625,7 +625,9 @@ class MainActivity : Activity() {
         if (spacer.layoutParams.height != 0) spacer.layoutParams = spacer.layoutParams.apply { this.height = 0 }
         val last = movieRows.rows.lastOrNull { it.view.visibility == View.VISIBLE }?.view
         val tail = findViewById<View>(R.id.rows_tail)
-        val wantTail = (height - heroLine() - (last?.height ?: 0)).coerceAtLeast(0)
+        // The Apps grid needs the full room, or its last line can't scroll all the way up.
+        val grid = ::appsGrid.isInitialized && appsGrid.visibility == View.VISIBLE
+        val wantTail = (height - heroLine() - (if (grid) 0 else last?.height ?: 0)).coerceAtLeast(0)
         if (tail.layoutParams.height != wantTail) tail.layoutParams = tail.layoutParams.apply { this.height = wantTail }
         // Tiles may grow past the dock's top and bottom when focused, but must not slide under the buttons.
         val room = (60 * dp).toInt()
@@ -653,16 +655,11 @@ class MainActivity : Activity() {
             rowsScroll.post { scrollRowsTo(container.top + row.view.top - heroLine()) }
         } else if (isInside(now, appsGrid)) {
             exitBrowse()
-            // First line: the page as it is. Further down, the focused line rises to just under
-            // the menu and the lines above it fade, as the movie rows do.
-            val first = now.top <= (appsGrid.getChildAt(0)?.top ?: 0)
-            val fade = !first
-            favoritesBlock.animate().alpha(if (fade) 0f else 1f).setDuration(250).start()
-            appsGridLabel.animate().alpha(if (fade) 0f else 1f).setDuration(250).start()
-            for (i in 0 until appsGrid.childCount) appsGrid.getChildAt(i).let { c ->
-                c.animate().alpha(if (c.top < now.top - 4) 0f else 1f).setDuration(250).start()
-            }
-            scrollRowsTo(if (first) 0 else appsGrid.top + now.top - heroLine() - (10 * resources.displayMetrics.density).toInt())
+            // The first two lines: the page as it is. Further down, one line stays above the
+            // focused one. Nothing fades; the page is clipped under the menu (see showAppsGrid).
+            val line = appsGrid.getChildAdapterPosition(now) / GRID_COLUMNS
+            val pitch = now.height + (12 * resources.displayMetrics.density).toInt()
+            scrollRowsTo(if (line < 2) 0 else appsGrid.top + now.top - pitch - heroLine())
         } else if (isInside(now, rowsScroll) || isInside(now, header)) {
             exitBrowse()
             if (::appsGrid.isInitialized && appsGrid.visibility == View.VISIBLE) showAppsGrid(true)
@@ -690,8 +687,9 @@ class MainActivity : Activity() {
     }
 
     private fun scrollRowsTo(y: Int) {
-        if (rowsScroll.scrollY == y) return
+        // Cancel first: a scroll still heading elsewhere must stop even if we're at y right now.
         scrollAnimator?.cancel()
+        if (rowsScroll.scrollY == y) return
         scrollAnimator = android.animation.ObjectAnimator.ofInt(rowsScroll, "scrollY", y).apply {
             duration = 300
             interpolator = DecelerateInterpolator(2.2f)
@@ -814,7 +812,13 @@ class MainActivity : Activity() {
             setPadding((44 * dp).toInt(), (8 * dp).toInt(), 0, (4 * dp).toInt())
             visibility = View.GONE
         }
-        appsGrid = RecyclerView(this).apply {
+        // Only the page scrolls, never the grid itself. A ScrollView hints the screen's height
+        // while measuring, and RecyclerView takes that as a limit, so it kept a few lines and
+        // scrolled them inside itself as well. A zero-size spec makes it lay out every line.
+        appsGrid = object : RecyclerView(this) {
+            override fun onMeasure(widthSpec: Int, heightSpec: Int) =
+                super.onMeasure(widthSpec, View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        }.apply {
             layoutManager = androidx.recyclerview.widget.GridLayoutManager(this@MainActivity, GRID_COLUMNS)
             adapter = appsGridAdapter
             itemAnimator = null
@@ -858,8 +862,8 @@ class MainActivity : Activity() {
     private fun showAppsGrid(show: Boolean) {
         val v = if (show) View.VISIBLE else View.GONE
         favoritesBlock.alpha = 1f
-        appsGridLabel.alpha = 1f
-        for (i in 0 until appsGrid.childCount) appsGrid.getChildAt(i).alpha = 1f
+        // Scrolled lines of the grid must not show through the menu and clock.
+        rowsScroll.clipBounds = if (show) android.graphics.Rect(0, heroLine(), rowsScroll.width, rowsScroll.height) else null
         if (appsGrid.visibility == v) return
         findViewById<View>(R.id.movie_rows).visibility = if (show) View.GONE else View.VISIBLE
         if (show) {
@@ -1118,6 +1122,14 @@ class MainActivity : Activity() {
             livePage.firstFocus().requestFocus(); return true
         }
         if (::livePage.isInitialized && isInside(focused, livePage.view)) return false
+        // On the Apps tab the movie rows are hidden, so Down from the apps row goes into the grid.
+        // (The code below would focus a hidden card and the highlight would vanish.)
+        if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && ::appsGrid.isInitialized && appsGrid.visibility == View.VISIBLE &&
+            isInside(focused, findViewById(R.id.top_bar))) {
+            if (appsList.visibility == View.VISIBLE) return false // the extra apps row comes first
+            appsGrid.getChildAt(0)?.requestFocus()
+            return true
+        }
         // Down from the apps row (or its quick buttons) lands on the first row's first card too.
         if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && isInside(focused, findViewById(R.id.top_bar))) {
             val bb = movieRows.billboard
@@ -1130,6 +1142,7 @@ class MainActivity : Activity() {
         }
         // The carousel's buttons step through its titles with Left/Right themselves.
         if (isInside(focused, movieRows.billboard.view)) return false
+        if (::appsGrid.isInitialized && isInside(focused, appsGrid) && steerAppsGrid(focused, event)) return true
         val row = movieRows.rowOf(focused) ?: return sideStepLeavesRow(focused, event.keyCode)
         val pos = row.list.getChildAdapterPosition(focused)
         val last = row.adapter.itemCount - 1
@@ -1158,6 +1171,30 @@ class MainActivity : Activity() {
             }
         }
         return false
+    }
+
+    /**
+     * Up/Down in the Apps grid moves one line in the same column, by position. Left to Android,
+     * the ScrollView around the grid takes these keys itself and can scroll the page without
+     * moving focus (past the last app, into empty space).
+     */
+    private fun steerAppsGrid(focused: View, event: KeyEvent): Boolean {
+        val pos = appsGrid.getChildAdapterPosition(focused)
+        if (pos == RecyclerView.NO_POSITION) return false
+        val last = appsGridAdapter.itemCount - 1
+        val target = when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> {
+                if (pos < GRID_COLUMNS) return false // first line: on up to the dock, as before
+                pos - GRID_COLUMNS
+            }
+            KeyEvent.KEYCODE_DPAD_DOWN -> {
+                if (pos / GRID_COLUMNS == last / GRID_COLUMNS) return true // last line: stay
+                minOf(pos + GRID_COLUMNS, last) // a short last line: its last app
+            }
+            else -> return false
+        }
+        appsGrid.findViewHolderForAdapterPosition(target)?.itemView?.requestFocus()
+        return true
     }
 
     private fun isArrow(code: Int) = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT ||
