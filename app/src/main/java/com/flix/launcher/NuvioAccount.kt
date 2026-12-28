@@ -443,6 +443,9 @@ object NuvioAccount {
         }
     }
 
+    fun seal(text: String): String = TokenBox.seal(text)
+    fun unseal(sealed: String): String = TokenBox.open(sealed)
+
     /** Encrypts tokens with an AES key that lives in the Android Keystore and never leaves it. */
     private object TokenBox {
         private const val ALIAS = "nuvio_tokens"

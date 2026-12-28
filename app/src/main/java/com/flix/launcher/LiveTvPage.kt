@@ -132,6 +132,8 @@ class LiveTvPage(private val activity: Activity, private val videoHost: FrameLay
     private var playing: LiveTv.Channel? = null
     private var shown = false
     private val onUpdate: () -> Unit = { if (shown) render() }
+    /** Redraws the cards where they are, so whoever is browsing keeps their place. */
+    private val onLogos: () -> Unit = { rows.forEach { r -> r.adapter?.let { it.notifyItemRangeChanged(0, it.itemCount) } } }
     private val startVideo = Runnable { current?.let { play(it) } }
 
     init {
@@ -150,6 +152,7 @@ class LiveTvPage(private val activity: Activity, private val videoHost: FrameLay
         if (!visible) { stopVideo(); return }
         render()
         LiveTv.onUpdate = onUpdate
+        LiveTv.onLogos = onLogos
         LiveTv.warm(activity)
     }
 
@@ -161,6 +164,7 @@ class LiveTvPage(private val activity: Activity, private val videoHost: FrameLay
         main.removeCallbacksAndMessages(null)
         net.shutdownNow()
         if (LiveTv.onUpdate === onUpdate) LiveTv.onUpdate = null
+        if (LiveTv.onLogos === onLogos) LiveTv.onLogos = null
     }
 
     fun firstFocus(): View = if (rows.isNotEmpty()) rows[0].getChildAt(0) ?: watch else watch
@@ -174,7 +178,7 @@ class LiveTvPage(private val activity: Activity, private val videoHost: FrameLay
                 LiveTv.State.NOT_SIGNED_IN -> "Sign in to Nuvio in Flix settings to see your Nuvio+IPTV channels here."
                 LiveTv.State.NOT_INSTALLED -> "Install Nuvio+IPTV to watch live TV from here."
                 else -> if (!LiveTv.failed) ""
-                    else "Couldn't get your channels from Nuvio+IPTV.\nCheck the internet connection, and that Setup Sync is on in Nuvio+IPTV's Live TV settings."
+                    else LiveTv.problem ?: "Couldn't get your channels from Nuvio+IPTV.\nCheck the internet connection, and that Setup Sync is on in Nuvio+IPTV's Live TV settings."
             })
             return
         }
@@ -335,7 +339,11 @@ class LiveTvPage(private val activity: Activity, private val videoHost: FrameLay
             })
         }
         playing = channel
-        p.setMediaItem(MediaItem.fromUri(url))
+        // Some M3U channels are refused without their own User-Agent or Referer.
+        val http = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(LiveTv.streamHeaders(channel))
+        p.setMediaSource(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(http).createMediaSource(MediaItem.fromUri(url)))
         p.prepare()
         p.playWhenReady = true
     }

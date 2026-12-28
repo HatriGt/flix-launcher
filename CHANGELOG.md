@@ -4,6 +4,15 @@ All notable changes to Flix Launcher are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.30] - 2026-12-28
+
+### Added
+- The TV tab reads M3U playlists from Nuvio+IPTV, not only Xtream logins.
+- When the TV tab stays empty, it says why: no synced playlist, a Stalker portal (not readable yet), or a playlist that didn't load.
+
+### Fixed
+- Channels no longer wait for the public logo list to download; logos fill in when it arrives.
+
 ## [1.0.29] - 2026-12-28
 
 ### Fixed
@@ -292,6 +301,7 @@ First public release.
 - Icons redrawn once into GPU bitmaps: about 54 MB of memory on a 2 GB TV
 - Favourite apps appear before the rest of the app list is drawn
 
+[1.0.30]: https://github.com/HatriGt/flix-launcher/releases/tag/v1.0.30
 [1.0.29]: https://github.com/HatriGt/flix-launcher/releases/tag/v1.0.29
 [1.0.28]: https://github.com/HatriGt/flix-launcher/releases/tag/v1.0.28
 [1.0.1]: https://github.com/HatriGt/flix-launcher/releases/tag/v1.0.1

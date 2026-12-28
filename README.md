@@ -97,6 +97,7 @@ It's small (an APK of about 2 MB, with only RecyclerView, ZXing for the sign-in 
 
 ### 📺 Live TV (with Nuvio+IPTV)
 - A **TV tab** with your Nuvio+IPTV channels: Recently watched first, then the groups you keep visible
+- Works with Xtream logins and M3U links; Stalker portals aren't read yet. What's on and next shows for Xtream only
 - Each channel shows its logo and what's on now, with a time bar and what's next
 - Rest on a channel and it plays full screen behind the page, like a trailer; OK watches it in Nuvio+IPTV
 - Hold OK to hide a channel. Read through Nuvio+IPTV's Setup Sync, with your Nuvio sign-in

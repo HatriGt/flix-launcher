@@ -547,7 +547,7 @@ class SetupActivity : Activity() {
                         }, android.widget.GridLayout.LayoutParams().apply { width = px(124); height = px(70); setMargins(px(7), px(7), px(7), px(7)) })
                     }
                 } else {
-                    body.text = "In Nuvio+IPTV, add your playlist, then turn on Setup Sync in Settings → Live TV. " +
+                    body.text = LiveTv.problem ?: "In Nuvio+IPTV, add your playlist, then turn on Setup Sync in Settings → Live TV. " +
                         "Come back here and your channels appear."
                     primary("Open Nuvio+IPTV") { LiveTv.openApp(this) }
                     secondary("Skip for now") { finishSetup() }

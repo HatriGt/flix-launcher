@@ -28,7 +28,7 @@ object LiveTv {
     class Channel(
         val key: String, val name: String, val number: Int,
         /** Logo addresses to try in order: iptv-org's when it knows the channel, then the provider's. */
-        val logos: List<String>, val group: String, val streamId: String, val epgId: String?,
+        var logos: List<String>, val group: String, val streamId: String, val epgId: String?,
     ) {
         val logo get() = logos.firstOrNull()
     }
@@ -48,8 +48,18 @@ object LiveTv {
 
     class Guide(val now: Programme?, val next: Programme?)
 
-    /** One Xtream login from the synced setup. Memory only. */
-    private class Source(val id: String, val name: String, val server: String, val user: String, val pass: String, val ext: String)
+    /** One playlist from the synced setup: an Xtream login, or else an M3U link ([m3u]). Memory only. */
+    private class Source(
+        val id: String, val name: String, val server: String, val user: String, val pass: String, val ext: String,
+        val m3u: String? = null, val agent: String = "",
+    )
+
+    /** How to play each M3U channel (link and request headers), by channel key. Memory only. */
+    @Volatile private var links: Map<String, Pair<String, Map<String, String>>> = emptyMap()
+
+    /** Why the last sync gave no channels, in words for the screen; null if it isn't about the playlist. */
+    @Volatile var problem: String? = null
+        private set
 
     enum class State { NOT_INSTALLED, NOT_SIGNED_IN, NO_SYNC, READY }
 
@@ -68,6 +78,8 @@ object LiveTv {
         private set
     /** Called on the main thread whenever the lineup changed. */
     var onUpdate: (() -> Unit)? = null
+    /** Called on the main thread when more logos arrived for the channels already shown. */
+    var onLogos: (() -> Unit)? = null
 
     /**
      * Keeps the lineup ready without anyone waiting: called whenever home comes to the front.
@@ -119,7 +131,7 @@ object LiveTv {
      */
     /** Signed out: the channels and IPTV login belong to that account, so drop them. */
     fun forget(context: Context) {
-        lineup = null; source = null; syncedAt = 0L
+        lineup = null; source = null; syncedAt = 0L; links = emptyMap(); problem = null
         context.cacheDir.listFiles()?.filter { it.name.startsWith("livetv") }?.forEach { it.delete() }
     }
 
@@ -132,14 +144,18 @@ object LiveTv {
         fun perProfile(base: String): String? = value("${base}_p$profile")
             ?: setup.keys().asSequence().firstOrNull { it.startsWith("${base}_p") }?.let { value(it) }
 
-        val playlists = runCatching { JSONArray(value("playlists")) }.getOrNull() ?: return null
-        val src = (0 until playlists.length()).map { playlists.getJSONObject(it) }
-            .firstOrNull { it.optBoolean("enabled", true) && it.optBoolean("importLive", true) && it.optString("xtreamServer").isNotBlank() }
-            ?.let {
-                Source(it.getString("id"), it.optString("name"), it.getString("xtreamServer").trimEnd('/'),
-                    it.getString("xtreamUsername"), it.getString("xtreamPassword"),
-                    if (it.optString("streamFormat") == "m3u8") "m3u8" else "ts")
-            } ?: return null
+        problem = null
+        val playlists = runCatching { JSONArray(value("playlists")) }.getOrNull() ?: JSONArray()
+        val enabled = (0 until playlists.length()).map { playlists.getJSONObject(it) }
+            .filter { it.optBoolean("enabled", true) && it.optBoolean("importLive", true) }
+        val src = enabled.firstNotNullOfOrNull { source(it) } ?: run {
+            problem = when {
+                enabled.isEmpty() -> "Setup Sync has no playlist yet. In Nuvio+IPTV, check that \"Playlists and logins\" is on under Setup Sync."
+                enabled.any { isStalker(it) } -> "Your playlist is a Stalker portal, which Flix can't read yet. Xtream logins and M3U links work."
+                else -> "Flix can't read this kind of playlist yet. Xtream logins and M3U links work."
+            }
+            return null
+        }
 
         val favouriteKeys = runCatching { JSONArray(perProfile("favorites")) }.getOrNull()
             ?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
@@ -148,30 +164,100 @@ object LiveTv {
 
         // The channel list keeps its own daily refresh; a fresh setup doesn't need it re-downloaded.
         val channels = runCatching { channels(context, src, offline = offline) }
-            .onFailure { android.util.Log.w("Flix", "Live TV channels: ${it.javaClass.simpleName} ${it.message?.take(60)}") }
-            .getOrNull() ?: return null
+            // No message text in the log: it can quote the playlist link, which holds the login.
+            .onFailure { android.util.Log.w("Flix", "Live TV channels: ${it.javaClass.simpleName}") }
+            .getOrNull()
+        if (channels.isNullOrEmpty()) {
+            if (!offline) problem = "Flix couldn't load the channels from your playlist \"${src.name}\". Check that it plays in Nuvio+IPTV."
+            return null
+        }
         val byKey = channels.associateBy { it.key }
-        val groups = channels.groupBy { it.group }.filterKeys { it !in hidden }
+        // With several playlists Nuvio+IPTV saves a hidden group as "playlist::group".
+        val groups = channels.groupBy { it.group }.filterKeys { it !in hidden && "${src.id}::$it" !in hidden }
             .map { (name, list) -> Group(name, list.sortedBy { it.number }) }
         val built = Lineup(favouriteKeys.mapNotNull { byKey[it] }, groups)
         source = src
         lineup = built
         // Every logo the tab can show, fetched now and kept, so cards appear with them.
         Images.preload(built.all.flatMap { it.logos }.distinct())
+        // The public logo list is large and its host can be slow: never make the channels wait for it.
+        val app = context.applicationContext
+        worker.execute { runCatching { addLogos(app, built) } }
         return built
+    }
+
+    private fun addLogos(context: Context, lineup: Lineup) {
+        val library = fetchLogoLibrary(context) ?: return
+        lineup.all.forEach { c -> libraryLogo(library, c.epgId, c.name)?.let { c.logos = (listOf(it) + c.logos).distinct() } }
+        Images.preload(lineup.all.flatMap { it.logos }.distinct())
+        main.post { onLogos?.invoke() }
+    }
+
+    private fun libraryLogo(library: Map<String, String>, epgId: String?, name: String): String? =
+        library[epgId?.lowercase().orEmpty()] ?: library[nameKey(name)]
+
+    private fun isStalker(p: JSONObject) = p.optString("sourceType") == "stalker" || p.has("stalkerConfig") || p.has("stalker")
+
+    /** The playlist as something Flix can read, or null. */
+    private fun source(p: JSONObject): Source? {
+        if (isStalker(p)) return null
+        val id = p.optString("id").takeIf { it.isNotBlank() } ?: return null
+        val server = p.optString("xtreamServer").trim().trimEnd('/')
+        if (server.isNotBlank()) return Source(id, p.optString("name"), server, p.optString("xtreamUsername"),
+            p.optString("xtreamPassword"), if (p.optString("streamFormat") == "m3u8") "m3u8" else "ts")
+        // Add-on lists and files on the other app's storage aren't links Flix can open.
+        val url = p.optString("url").trim()
+        if (!url.startsWith("http://", true) && !url.startsWith("https://", true)) return null
+        return Source(id, p.optString("name"), "", "", "", "", m3u = url, agent = p.optString("userAgent"))
+    }
+
+    /** An M3U playlist's channels, saved encrypted for a day since its links can hold the login. */
+    private fun m3uStreams(context: Context, src: Source, offline: Boolean): JSONArray? {
+        val url = src.m3u ?: return null
+        val cache = File(context.cacheDir, "livetv_m3u_${src.id.hashCode()}_${url.hashCode()}")
+        val fresh = cache.exists() && (offline || System.currentTimeMillis() - cache.lastModified() < DAY)
+        if (fresh) runCatching { JSONArray(String(SealedFile.read(context, cache))) }.getOrNull()?.let { return it }
+        if (offline) return null
+
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 8000
+        conn.readTimeout = 30000
+        conn.setRequestProperty("User-Agent", src.agent.ifBlank { "FlixLauncher/1.0 (Android TV)" })
+        val entries = try {
+            val raw = java.io.BufferedInputStream(conn.inputStream)
+            raw.mark(2)
+            val gzip = raw.read() == 0x1f && raw.read() == 0x8b
+            raw.reset()
+            (if (gzip) java.util.zip.GZIPInputStream(raw) else raw).bufferedReader().use { M3u.parse(it) }
+        } finally { conn.disconnect() }
+        if (entries.isEmpty()) return null
+
+        val out = JSONArray()
+        entries.forEachIndexed { i, e ->
+            val headers = if (src.agent.isNotBlank() && "User-Agent" !in e.headers) e.headers + ("User-Agent" to src.agent) else e.headers
+            out.put(JSONObject()
+                .put("id", e.url).put("u", e.url).put("h", JSONObject(headers))
+                .put("n", e.name)
+                .put("num", e.number ?: (i + 1))
+                .put("l", e.logo?.takeIf { it.startsWith("http") } ?: "")
+                .put("e", e.tvgId.orEmpty())
+                .put("g", e.group))
+        }
+        runCatching { SealedFile.write(context, cache, out.toString().toByteArray()) }
+        return out
     }
 
     /** The provider's live channels, keyed exactly as Nuvio+IPTV keys them, cached for a day. */
     private fun channels(context: Context, src: Source, offline: Boolean): List<Channel> {
         val cache = File(context.cacheDir, "livetv4_${src.id}.json")
+        val m3u = if (src.m3u != null) m3uStreams(context, src, offline) ?: return emptyList() else null
         // Offline (the instant first paint) takes the saved list whatever its age.
         val fresh = cache.exists() && (offline || System.currentTimeMillis() - cache.lastModified() < DAY)
-        val streams = (if (fresh) runCatching { JSONArray(cache.readText()) }.getOrNull() else null) ?: run {
+        val streams = m3u ?: (if (fresh) runCatching { JSONArray(cache.readText()) }.getOrNull() else null) ?: run {
             val cats = JSONArray(api(src, "get_live_categories"))
             val catNames = (0 until cats.length()).map { cats.getJSONObject(it) }
                 .associate { it.optString("category_id") to it.optString("category_name") }
             val raw = JSONArray(api(src, "get_live_streams"))
-            val library = logoLibrary(context)
             // Only what Flix needs, and nothing secret, goes to disk.
             JSONArray().also { out ->
                 for (i in 0 until raw.length()) {
@@ -181,7 +267,6 @@ object LiveTv {
                         .put("n", s.optString("name").replace("\n", " ").trim())
                         .put("num", s.optInt("num"))
                         .put("l", s.optString("stream_icon").takeIf { it.startsWith("http") } ?: "")
-                        .put("lib", library[s.optString("epg_channel_id").lowercase()] ?: library[nameKey(s.optString("name"))] ?: "")
                         .put("e", s.optString("epg_channel_id"))
                         .put("g", catNames[s.optString("category_id")] ?: "Uncategorized"))
                 }
@@ -192,7 +277,9 @@ object LiveTv {
         val list = (0 until streams.length()).map { streams.getJSONObject(it) }.filter { it.optString("id").isNotBlank() }
         // A provider "logo" shared by many differently named channels is a badge ("4K"), not a logo.
         val shared = list.groupBy { it.optString("l") }.filter { (url, l) -> url.isNotBlank() && l.map { it.optString("n") }.distinct().size > 3 }.keys
-        return list.map { s ->
+        val library = logoLibrary(context)
+        val played = HashMap<String, Pair<String, Map<String, String>>>()
+        val channels = list.map { s ->
             val name = s.optString("n")
             val epg = s.optString("e").takeIf { it.isNotBlank() && it != "null" }
             // Nuvio+IPTV's key: playlist|tvg-id|name, with #2, #3… for repeats.
@@ -200,47 +287,66 @@ object LiveTv {
             var key = base; var n = 2
             while (!used.add(key)) key = "$base#${n++}"
             val own = s.optString("l").takeIf { it.startsWith("http") && it !in shared }
-            val lib = s.optString("lib").takeIf { it.startsWith("http") }
+            val lib = libraryLogo(library, epg, name)
+            if (s.has("u")) {
+                val h = s.optJSONObject("h")
+                played[key] = s.getString("u") to h?.keys()?.asSequence()?.associateWith { h.getString(it) }.orEmpty()
+            }
             Channel(key, name, s.optInt("num"), listOfNotNull(lib, own).distinct(), s.optString("g"), s.optString("id"), epg)
         }
+        links = played
+        return channels
     }
 
     /**
      * Logos for channels the provider sends none for, from iptv-org's public list (the one
      * Nuvio+IPTV uses too), keyed by channel id ("sunnews.in") and by a squashed name
-     * ("sunnews"). The list (6 MB) is fetched at most weekly and only the map is kept.
+     * ("sunnews"). Only reads what was saved; [fetchLogoLibrary] downloads it.
      */
     private fun logoLibrary(context: Context): Map<String, String> = runCatching {
-        val file = File(context.cacheDir, "livetv_logos.json")
-        if (!file.exists() || System.currentTimeMillis() - file.lastModified() > 7 * DAY) {
-            val conn = URL("https://iptv-org.github.io/api/logos.json").openConnection() as HttpURLConnection
-            conn.connectTimeout = 8000; conn.readTimeout = 30000
-            val list = JSONArray(try { SafeIo.readText(conn, 16 * 1024 * 1024) } finally { conn.disconnect() })
-            val map = JSONObject()
-            for (i in 0 until list.length()) {
-                val o = list.getJSONObject(i)
-                val id = o.optString("channel").lowercase()
-                val url = o.optString("url")
-                if (id.isEmpty() || !url.startsWith("http") || map.has(id)) continue
-                map.put(id, url)
-                val short = id.substringBefore('.').filter { it.isLetterOrDigit() }
-                if (short.length >= 3 && !map.has(short)) map.put(short, url)
-            }
-            SafeIo.write(file, map.toString())
-        }
-        val map = JSONObject(file.readText())
+        val map = JSONObject(logoFile(context).readText())
         map.keys().asSequence().associateWith { map.getString(it) }
     }.getOrDefault(emptyMap())
 
+    private fun logoFile(context: Context) = File(context.cacheDir, "livetv_logos.json")
+
+    /** The list (6 MB) is fetched at most weekly and only the map is kept. Null if nothing new. */
+    private fun fetchLogoLibrary(context: Context): Map<String, String>? {
+        val file = logoFile(context)
+        if (file.exists() && System.currentTimeMillis() - file.lastModified() < 7 * DAY) return null
+        val conn = URL("https://iptv-org.github.io/api/logos.json").openConnection() as HttpURLConnection
+        conn.connectTimeout = 8000; conn.readTimeout = 30000
+        val list = JSONArray(try { SafeIo.readText(conn, 16 * 1024 * 1024) } finally { conn.disconnect() })
+        val map = JSONObject()
+        for (i in 0 until list.length()) {
+            val o = list.getJSONObject(i)
+            val id = o.optString("channel").lowercase()
+            val url = o.optString("url")
+            if (id.isEmpty() || !url.startsWith("http") || map.has(id)) continue
+            map.put(id, url)
+            val short = id.substringBefore('.').filter { it.isLetterOrDigit() }
+            if (short.length >= 3 && !map.has(short)) map.put(short, url)
+        }
+        SafeIo.write(file, map.toString())
+        return logoLibrary(context)
+    }
+
+    private val NAME_PREFIX = Regex("""^\s*(?:[A-Za-z]{2,6}\s*[:|]\s*)+""")
+    private val NAME_BRACKETS = Regex("""[\[(][^\])]*[\])]""")
+    private val NAME_QUALITY = Regex("""(?i)\b(FHD|UHD|HD|SD|HQ|4K|HEVC|VIP|BACKUP|1080p?|720p)\b""")
+
     /** "TM: NEWS 7 TAMIL HD" → "news7tamil": tags, quality and symbols removed. */
     private fun nameKey(name: String): String = name
-        .replace(Regex("""^\s*(?:[A-Za-z]{2,6}\s*[:|]\s*)+"""), "")
-        .replace(Regex("""[\[(][^\])]*[\])]"""), "")
-        .replace(Regex("""(?i)\b(FHD|UHD|HD|SD|HQ|4K|HEVC|VIP|BACKUP|1080p?|720p)\b"""), "")
+        .replace(NAME_PREFIX, "")
+        .replace(NAME_BRACKETS, "")
+        .replace(NAME_QUALITY, "")
         .lowercase().filter { it.isLetterOrDigit() }
 
     /** Where to play [channel] from, for the preview. Null until the setup is loaded. */
-    fun streamUrl(channel: Channel): String? = source?.let { "${it.server}/live/${enc(it.user)}/${enc(it.pass)}/${channel.streamId}.${it.ext}" }
+    fun streamUrl(channel: Channel): String? = links[channel.key]?.first ?: source?.takeIf { it.m3u == null }?.let { "${it.server}/live/${enc(it.user)}/${enc(it.pass)}/${channel.streamId}.${it.ext}" }
+
+    /** Request headers an M3U channel asks for; empty for Xtream. */
+    fun streamHeaders(channel: Channel): Map<String, String> = links[channel.key]?.second.orEmpty()
 
     private val guides = android.util.LruCache<String, Pair<Long, Guide>>(400)
 
@@ -248,7 +354,8 @@ object LiveTv {
     fun guide(channel: Channel): Guide? {
         val now = System.currentTimeMillis()
         guides.get(channel.streamId)?.let { (at, g) -> if (now - at < 600_000 && (g.now?.end ?: Long.MAX_VALUE) > now) return g }
-        val src = source ?: return null
+        // An M3U playlist's guide is a separate XMLTV file, which Flix doesn't read.
+        val src = source?.takeIf { it.m3u == null } ?: return null
         val list = runCatching {
             JSONObject(api(src, "get_short_epg", "&stream_id=${channel.streamId}&limit=3")).optJSONArray("epg_listings")
         }.getOrNull() ?: return null
