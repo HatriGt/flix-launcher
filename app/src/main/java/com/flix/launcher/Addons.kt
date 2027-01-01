@@ -155,19 +155,24 @@ object Addons {
     /**
      * Adds every catalogue of the addons in the user's Nuvio profile, switched off, so the
      * Addons & rows screen lists them all and the user picks which appear at home. Rows
-     * already here keep their place and state. Addons that can't be read are skipped.
-     * Runs on a background thread; returns how many rows were added.
+     * already here keep their place and state, except ones their addon no longer lists, which
+     * would never load again. Addons that can't be read are skipped and keep their rows.
+     * Runs on a background thread; returns how many rows were added or removed.
      */
     fun syncFromNuvio(context: Context): Int {
         val found = NuvioAccount.addonUrls(context).flatMap { url ->
             runCatching { catalogues(normalise(url.replaceFirst("http://", "https://"))).second }.getOrDefault(emptyList())
         }
         if (found.isEmpty()) return 0
+        val listed = found.map { it.key }.toHashSet()
+        // Only addons that answered with catalogues this time can have dropped any.
+        val answered = found.map { it.manifest }.toHashSet()
         return synchronized(lock) {
-            val existing = rows(context)
+            val saved = rows(context)
+            val existing = saved.filter { it.manifest !in answered || it.key in listed }
             val fresh = found.filter { f -> existing.none { it.key == f.key } }.distinctBy { it.key }
-            if (fresh.isNotEmpty()) save(context, existing + fresh.map { it.copy(enabled = false) })
-            fresh.size
+            if (fresh.isNotEmpty() || existing.size != saved.size) save(context, existing + fresh.map { it.copy(enabled = false) })
+            fresh.size + saved.size - existing.size
         }
     }
 
@@ -177,7 +182,7 @@ object Addons {
         if (!manifestUrl.startsWith("https://")) throw IllegalArgumentException("Addon URLs must start with https://")
         val conn = URL(manifestUrl).openConnection() as HttpURLConnection
         conn.connectTimeout = 8000
-        conn.readTimeout = 10000
+        conn.readTimeout = 30000
         conn.instanceFollowRedirects = true
         val manifest = try {
             JSONObject(SafeIo.readText(conn))

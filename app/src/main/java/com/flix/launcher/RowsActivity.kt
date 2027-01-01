@@ -198,7 +198,7 @@ class RowsActivity : Activity() {
         return rowShell(tileBg).apply {
             tag = row.key
             addView(tile, LinearLayout.LayoutParams(px(38), px(38)).apply { marginEnd = px(16) })
-            addView(textBlock(row.title, "${row.addonName} · $kind"), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(textBlock(row.title, "${row.addonName} · $kind" + if (row.key in Catalog.failed) " · didn't load" else ""), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             prev?.let { addView(it) }
             next?.let { addView(it) }
             addView(switch.view)

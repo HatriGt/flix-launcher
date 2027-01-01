@@ -29,7 +29,8 @@ import javax.crypto.spec.GCMParameterSpec
  */
 object NuvioAccount {
     data class Login(val code: String, val webUrl: String, val nonce: String, val pollSeconds: Int, val expiresAtMs: Long)
-    data class Profile(val index: Int, val name: String, val color: Int = 0xFF4F7CFF.toInt())
+    /** [picture] is the profile's picture in Nuvio, if it has one; [color] is what it sits on. */
+    data class Profile(val index: Int, val name: String, val color: Int = 0xFF4F7CFF.toInt(), val picture: String? = null)
 
     private const val API = "https://api.nuvio.tv"
     private const val CONFIG_URL = "https://nuvio.tv/config.js"
@@ -45,12 +46,13 @@ object NuvioAccount {
     fun isSignedIn(context: Context) = prefs(context).let { it.contains("refresh_token_enc") || it.contains("refresh_token") }
 
     fun profile(context: Context): Profile? = prefs(context).let { p ->
-        if (!p.contains("profile_index")) null else Profile(p.getInt("profile_index", 1), p.getString("profile_name", "").orEmpty(), p.getInt("profile_color", 0xFF4F7CFF.toInt()))
+        if (!p.contains("profile_index")) null else Profile(p.getInt("profile_index", 1), p.getString("profile_name", "").orEmpty(), p.getInt("profile_color", 0xFF4F7CFF.toInt()), p.getString("profile_picture", null))
     }
 
     fun setProfile(context: Context, profile: Profile) {
         addonBases = null
-        prefs(context).edit().putInt("profile_index", profile.index).putString("profile_name", profile.name).putInt("profile_color", profile.color).apply()
+        prefs(context).edit().putInt("profile_index", profile.index).putString("profile_name", profile.name).putInt("profile_color", profile.color)
+            .putString("profile_picture", profile.picture).apply()
     }
 
     fun signOut(context: Context) {
@@ -140,12 +142,41 @@ object NuvioAccount {
 
     fun profiles(context: Context): List<Profile> {
         val rows = JSONArray(rpc(context, "sync_pull_profiles", JSONObject()))
-        return (0 until rows.length()).map { rows.getJSONObject(it) }
-            .map {
-                val color = runCatching { android.graphics.Color.parseColor(it.optString("avatar_color_hex")) }.getOrDefault(0xFF4F7CFF.toInt())
-                Profile(it.getInt("profile_index"), it.optString("name"), color)
-            }
-            .sortedBy { it.index }
+        val list = (0 until rows.length()).map { rows.getJSONObject(it) }
+        // Nuvio's own catalogue of faces, asked for only when a profile uses one of them.
+        val catalogue = if (list.any { !it.isNull("avatar_id") }) runCatching { avatarCatalogue(context) }.getOrNull().orEmpty() else emptyMap()
+        return list.map {
+            val face = catalogue[it.optString("avatar_id")]
+            // A picture of the user's own comes first; only https, like everything else Flix loads.
+            val own = if (it.isNull("avatar_url")) null else it.optString("avatar_url").takeIf { u -> u.startsWith("https://") }
+            val color = parseColor(if (own == null) face?.second else null) ?: parseColor(it.optString("avatar_color_hex")) ?: 0xFF4F7CFF.toInt()
+            Profile(it.getInt("profile_index"), it.optString("name"), color, own ?: face?.first)
+        }.sortedBy { it.index }
+    }
+
+    private fun parseColor(hex: String?): Int? = hex?.let { runCatching { android.graphics.Color.parseColor(it) }.getOrNull() }
+
+    /** Avatar id to its picture address and background colour. */
+    private fun avatarCatalogue(context: Context): Map<String, Pair<String, String>> {
+        val rows = JSONArray(rpc(context, "get_avatar_catalog", JSONObject()))
+        return (0 until rows.length()).map { rows.getJSONObject(it) }.associate {
+            val path = it.optString("storage_path")
+            it.optString("id") to ((if (path.startsWith("https://")) path else "$API/storage/v1/object/public/avatars/$path") to it.optString("bg_color"))
+        }
+    }
+
+    @Volatile private var profileCheckedAt = 0L
+
+    /** Picks up a changed name or picture of the chosen profile, at most every half hour. Blocking; true if it changed. */
+    fun refreshProfile(context: Context): Boolean {
+        if (!isSignedIn(context) || System.currentTimeMillis() - profileCheckedAt < 30 * 60_000L) return false
+        val current = profile(context) ?: return false
+        val fresh = runCatching { profiles(context) }.getOrNull()?.firstOrNull { it.index == current.index } ?: return false
+        profileCheckedAt = System.currentTimeMillis()
+        // Someone may have switched profile while this was loading.
+        if (fresh == current || profile(context) != current) return false
+        setProfile(context, fresh)
+        return true
     }
 
     // ---- Addons ----

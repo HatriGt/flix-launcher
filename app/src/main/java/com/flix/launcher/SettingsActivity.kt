@@ -841,11 +841,13 @@ class SettingsActivity : Activity() {
     /** All sixteen portraits in a grid; OK picks one and the home screen's bar updates at once. */
     private fun pickPicture(profile: NuvioAccount.Profile) {
         val dialog = android.app.Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar)
-        val chosen = ProfilePicture.indexFor(this, profile)
-        val grid = android.widget.GridLayout(this).apply { columnCount = 4; clipChildren = false; clipToPadding = false }
-        ProfilePicture.all.forEachIndexed { i, res ->
+        // The Nuvio picture, when there is one, comes first as -1.
+        val choices = (if (profile.picture != null) listOf(-1) else emptyList()) + ProfilePicture.all.indices
+        val chosen = choices.indexOf(if (ProfilePicture.usesNuvio(this, profile)) -1 else ProfilePicture.indexFor(this, profile))
+        val grid = android.widget.GridLayout(this).apply { columnCount = if (profile.picture != null) 5 else 4; clipChildren = false; clipToPadding = false }
+        choices.forEachIndexed { i, choice ->
             val face = ImageView(this).apply {
-                setImageResource(res)
+                if (choice < 0) setImageDrawable(ProfilePicture.nuvio(context, profile)) else setImageResource(ProfilePicture.all[choice])
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 isFocusable = true
                 foreground = ProfilePicture.ring(dp)
@@ -853,7 +855,7 @@ class SettingsActivity : Activity() {
                     v.animate().scaleX(if (has) 1.12f else 1f).scaleY(if (has) 1.12f else 1f).setDuration(160).setInterpolator(RowRecyclerView.EASE).start()
                 }
                 setOnClickListener {
-                    ProfilePicture.set(this@SettingsActivity, profile, i)
+                    if (choice < 0) ProfilePicture.useNuvio(this@SettingsActivity, profile) else ProfilePicture.set(this@SettingsActivity, profile, choice)
                     dialog.dismiss()
                     applyToHome(); refresh(animate = false)
                     content.post { focusRowTitled("Profile picture") }

@@ -396,10 +396,14 @@ class SetupActivity : Activity() {
             isFocusable = false
             addView(strip)
         }
-        val chosen = ProfilePicture.indexFor(this, profile)
-        ProfilePicture.all.forEachIndexed { i, res ->
+        // The Nuvio picture, when there is one, leads the strip as -1.
+        val choices = (if (profile.picture != null) listOf(-1) else emptyList()) + ProfilePicture.all.indices
+        val chosen = choices.indexOf(if (ProfilePicture.usesNuvio(this, profile)) -1 else ProfilePicture.indexFor(this, profile))
+        choices.forEachIndexed { i, choice ->
+            fun show(view: ImageView) =
+                if (choice < 0) view.setImageDrawable(ProfilePicture.nuvio(this, profile)) else view.setImageResource(ProfilePicture.all[choice])
             val face = ImageView(this).apply {
-                setImageResource(res)
+                show(this)
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 isFocusable = true
                 foreground = ProfilePicture.ring(dp)
@@ -409,14 +413,14 @@ class SetupActivity : Activity() {
                         .setDuration(200).setInterpolator(RowRecyclerView.EASE).start()
                     // The big face follows the focus, so you see each one full size.
                     if (has) {
-                        big.setImageResource(res)
+                        show(big)
                         big.animate().cancel()
                         big.scaleX = 0.92f; big.scaleY = 0.92f
                         big.animate().scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(RowRecyclerView.EASE).start()
                     }
                 }
                 setOnClickListener {
-                    ProfilePicture.set(this@SetupActivity, profile, i)
+                    if (choice < 0) ProfilePicture.useNuvio(this@SetupActivity, profile) else ProfilePicture.set(this@SetupActivity, profile, choice)
                     status("Picture saved")
                     primary.requestFocus()
                 }

@@ -110,16 +110,20 @@ object Catalog {
     fun isFresh(context: Context, source: Addons.Row, genre: String?) =
         cacheFile(context, source, genre).let { it.exists() && System.currentTimeMillis() - it.lastModified() < MAX_AGE_MS }
 
-    /** Downloads the catalogue, caches it and returns it; null when offline. */
+    /** Rows whose last download failed, so Addons & rows can say so. */
+    val failed: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** Downloads the catalogue, caches it and returns it; null when offline or the add-on failed. */
     fun fetch(context: Context, source: Addons.Row, genre: String?): List<Title>? = runCatching {
         val extras = listOfNotNull(
             genre?.takeIf { source.supportsGenre }?.let { "genre=${URLEncoder.encode(it, "UTF-8").replace("+", "%20")}" },
             source.extra.ifBlank { null },
         ).joinToString("&")
-        val path = "${source.base}/catalog/${source.type}/${URLEncoder.encode(source.catalogId, "UTF-8")}"
+        val path = "${source.base}/catalog/${source.type}/${URLEncoder.encode(source.catalogId, "UTF-8").replace("+", "%20")}"
         val conn = URL(if (extras.isEmpty()) "$path.json" else "$path/$extras.json").openConnection() as HttpURLConnection
         conn.connectTimeout = 6000
-        conn.readTimeout = 10000
+        // Add-ons that build their lists on request (AI catalogues) can take well over ten seconds.
+        conn.readTimeout = 30000
         conn.instanceFollowRedirects = true
         val body = try {
             SafeIo.readText(conn)
@@ -129,7 +133,12 @@ object Catalog {
         val titles = parse(body, source.base)
         SafeIo.write(cacheFile(context, source, genre), body)
         pruneCache(context)
+        failed.remove(source.key)
         titles
+    }.onFailure {
+        failed.add(source.key)
+        // No address or message in the log: an add-on's link can hold the user's own token.
+        android.util.Log.w("Flix", "Catalogue from ${source.addonName} didn't load: ${it.javaClass.simpleName}")
     }.getOrNull()
 
     /** JSON nulls come back from optString as the text "null"; treat those, and blanks, as missing. */

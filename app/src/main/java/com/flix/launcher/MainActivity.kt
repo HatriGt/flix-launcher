@@ -930,6 +930,7 @@ class MainActivity : Activity() {
         }
         settingsOpen = false
         drawProfile()
+        Thread { if (NuvioAccount.refreshProfile(applicationContext)) main.post { if (!isDestroyed) drawProfile() } }.start()
         // Pages that float over home (search, All apps) don't stop it, so onStart never undid
         // the launch fade and home stayed at 40%. Undo it whenever home is back in front.
         if (launchedFromHome || ui.alpha < 1f && !idle) playReturn()
