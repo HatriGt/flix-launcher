@@ -4,6 +4,11 @@ All notable changes to Flix Launcher are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [1.0.32] - 2027-01-01
+
+### Fixed
+- On Fire TV Sticks, the Home button opens Flix instead of Amazon's home screen.
+
 ## [1.0.31] - 2027-01-01
 
 ### Added
@@ -314,6 +319,7 @@ First public release.
 - Icons redrawn once into GPU bitmaps: about 54 MB of memory on a 2 GB TV
 - Favourite apps appear before the rest of the app list is drawn
 
+[1.0.32]: https://github.com/HatriGt/flix-launcher/releases/tag/v1.0.32
 [1.0.31]: https://github.com/HatriGt/flix-launcher/releases/tag/v1.0.31
 [1.0.30]: https://github.com/HatriGt/flix-launcher/releases/tag/v1.0.30
 [1.0.29]: https://github.com/HatriGt/flix-launcher/releases/tag/v1.0.29

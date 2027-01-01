@@ -10,11 +10,21 @@ import android.view.accessibility.AccessibilityEvent
  * the HOME role, so this service catches the key and opens Flix instead. When
  * the key never reaches us (some remotes deliver Home below the accessibility
  * layer), the stock home screen coming to the front is caught instead.
+ *
+ * Fire TV keeps Home for Amazon's launcher too. That launcher announces the press with a
+ * broadcast, and its home screen coming to the front is caught as on Google TV.
  */
 class HomeKeyService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         current = this
+        if (!listening) {
+            val filter = android.content.IntentFilter(AMAZON_HOME_PRESSED)
+            // The broadcast comes from another app, so Android 13+ needs it marked exported.
+            if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(amazonHome, filter, RECEIVER_EXPORTED)
+            else registerReceiver(amazonHome, filter)
+            listening = true
+        }
         HomeGuard.healAfterCrash(this)
         HomeGuard.setWanted(this, true)
         // After an update or a reboot the stock home is already in front, so no window change
@@ -35,6 +45,7 @@ class HomeKeyService : AccessibilityService() {
 
     override fun onDestroy() {
         handler.removeCallbacks(recheck)
+        if (listening) { unregisterReceiver(amazonHome); listening = false }
         if (current === this) current = null
         super.onDestroy()
     }
@@ -47,10 +58,22 @@ class HomeKeyService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        foreground = event.packageName?.toString()
-        if (event.packageName == STOCK_LAUNCHER &&
-            event.className?.toString() == STOCK_HOME_ACTIVITY
-        ) openFlix()
+        val pkg = event.packageName?.toString()
+        val cls = event.className?.toString().orEmpty()
+        foreground = pkg
+        // Amazon's launcher also draws settings screens, so only its home activity counts.
+        amazonInFront = pkg == AMAZON_LAUNCHER && cls.contains("HomeActivity")
+        if (amazonInFront) android.util.Log.w("Flix", "Home: Amazon's home screen came up")
+        if (amazonInFront || (pkg == STOCK_LAUNCHER && cls == STOCK_HOME_ACTIVITY)) openFlix()
+    }
+
+    private var listening = false
+    private var amazonInFront = false
+    private val amazonHome = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) {
+            android.util.Log.w("Flix", "Home: Amazon's launcher reported the button")
+            openFlix()
+        }
     }
 
     /** Package of the app that last came to the front, from window-state events. */
@@ -58,7 +81,7 @@ class HomeKeyService : AccessibilityService() {
     private var lastOpenedAt = 0L
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private val recheck = Runnable {
-        if (foreground == STOCK_LAUNCHER) {
+        if (foreground == STOCK_LAUNCHER || amazonInFront) {
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
         }
     }
@@ -93,6 +116,8 @@ class HomeKeyService : AccessibilityService() {
         private const val RECHECK_MS = 900L
         private const val STOCK_LAUNCHER = "com.google.android.apps.tv.launcherx"
         private const val STOCK_HOME_ACTIVITY = "com.google.android.apps.tv.launcherx.home.HomeActivity"
+        private const val AMAZON_LAUNCHER = "com.amazon.tv.launcher"
+        private const val AMAZON_HOME_PRESSED = "com.amazon.tv.launcher.HOME_PRESSED"
     }
 
     override fun onInterrupt() {}
